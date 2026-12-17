@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Entreprises')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-titre">
+        <div>
+            <div class="caption">Administration</div>
+            <h1><i class="bi bi-building"></i> Entreprises d’accueil</h1>
+        </div>
+        <a th:href="@{/admin/entreprises/nouveau}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Nouvelle entreprise
+        </a>
+    </div>
+
+    <div class="card table-card">
+        <div th:if="${#lists.isEmpty(entreprises)}" class="empty-state">
+            <div th:replace="~{fragments/layout :: pip('sleepy', '')}"></div>
+            <h2>Aucune entreprise enregistrée</h2>
+            <p>Ajoutez les entreprises qui accueillent les stagiaires.</p>
+            <a th:href="@{/admin/entreprises/nouveau}" class="btn btn-outline-secondary">
+                <i class="bi bi-plus-lg"></i> Nouvelle entreprise
+            </a>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(entreprises)}">
+            <div class="table-toolbar">
+                <span class="table-count">
+                    <strong data-filtre-compte="#tableEntreprises" th:text="${#lists.size(entreprises)}">0</strong>
+                    / <span th:text="${#lists.size(entreprises)}">0</span> entreprise(s)
+                </span>
+                <label class="table-search">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control" placeholder="Rechercher une entreprise"
+                           aria-label="Rechercher une entreprise" data-filtre="#tableEntreprises">
+                </label>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-qs align-middle mb-0" id="tableEntreprises">
+                    <thead>
+                    <tr>
+                        <th>Entreprise</th>
+                        <th>Adresse</th>
+                        <th>Téléphone</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${entreprises}">
+                        <td>
+                            <div class="cell-person">
+                                <span class="avatar avatar-sm avatar-soft avatar-square">
+                                    <i class="bi bi-building"></i>
+                                </span>
+                                <div>
+                                    <div class="nom" th:text="${e.nom}">Nom</div>
+                                    <div class="sous" th:text="${e.email} ?: 'Pas d’email'">email</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td th:text="${e.adresse} ?: '-'">Adresse</td>
+                        <td>
+                            <span th:if="${!#strings.isEmpty(e.telephone)}" class="chip-mono" th:text="${e.telephone}">Téléphone</span>
+                            <span th:if="${#strings.isEmpty(e.telephone)}" class="text-muted">-</span>
+                        </td>
+                        <td class="text-end">
+                            <div class="actions">
+                                <a th:href="@{/admin/entreprises/{id}/modifier(id=${e.id})}"
+                                   class="btn btn-outline-secondary btn-icon" title="Modifier"
+                                   aria-label="Modifier">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form th:action="@{/admin/entreprises/{id}/supprimer(id=${e.id})}" method="post"
+                                      class="m-0"
+                                      th:data-confirm="|Supprimer ${e.nom} ?|"
+                                      data-confirm-detail="L’entreprise sera retirée définitivement.">
+                                    <button type="submit" class="btn btn-outline-danger btn-icon"
+                                            title="Supprimer" aria-label="Supprimer">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-vide" data-filtre-vide="#tableEntreprises" hidden>
+                <i class="bi bi-search"></i> Aucune entreprise ne correspond à la recherche.
+            </div>
+        </th:block>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

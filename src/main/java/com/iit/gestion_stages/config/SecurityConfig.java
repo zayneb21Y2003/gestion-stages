@@ -84,6 +84,8 @@ public class SecurityConfig {
 
         http.formLogin(form -> form
 
+            .loginPage("/login")
+
             .successHandler((request, response, auth) -> {
 
                 boolean admin = auth.getAuthorities()

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Stages')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-titre">
+        <div>
+            <div class="caption">Administration</div>
+            <h1><i class="bi bi-briefcase"></i> Stages</h1>
+        </div>
+        <a th:href="@{/admin/stages/nouveau}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Nouveau stage
+        </a>
+    </div>
+
+    <div class="card table-card">
+        <div th:if="${#lists.isEmpty(stages)}" class="empty-state">
+            <div th:replace="~{fragments/layout :: pip('sleepy', '')}"></div>
+            <h2>Aucun stage enregistré</h2>
+            <p>Créez un stage pour un étudiant et une entreprise d’accueil.</p>
+            <a th:href="@{/admin/stages/nouveau}" class="btn btn-outline-secondary">
+                <i class="bi bi-plus-lg"></i> Nouveau stage
+            </a>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(stages)}">
+            <div class="table-toolbar">
+                <span class="table-count">
+                    <strong data-filtre-compte="#tableStages" th:text="${#lists.size(stages)}">0</strong>
+                    / <span th:text="${#lists.size(stages)}">0</span> stage(s)
+                </span>
+                <label class="table-search">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control" placeholder="Sujet, étudiant, entreprise…"
+                           aria-label="Rechercher un stage" data-filtre="#tableStages">
+                </label>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-qs align-middle mb-0" id="tableStages">
+                    <thead>
+                    <tr>
+                        <th>Sujet</th>
+                        <th>Étudiant</th>
+                        <th>Encadrant</th>
+                        <th>Période</th>
+                        <th>Statut</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="s : ${stages}">
+                        <td>
+                            <a th:href="@{/admin/stages/{id}(id=${s.id})}" class="nom-lien"
+                               th:text="${s.sujet}">Sujet</a>
+                            <div class="small text-muted">
+                                <i class="bi bi-building"></i>
+                                <span th:text="${s.entreprise != null} ? ${s.entreprise.nom} : '-'">Entreprise</span>
+                            </div>
+                        </td>
+                        <td th:text="${s.etudiant != null} ? ${s.etudiant.prenom + ' ' + s.etudiant.nom} : '-'">Étudiant</td>
+                        <td>
+                            <span th:if="${s.enseignant != null}"
+                                  th:text="${s.enseignant.prenom + ' ' + s.enseignant.nom}">Encadrant</span>
+                            <span th:if="${s.enseignant == null}" class="chip-vide">
+                                <i class="bi bi-person-dash"></i> Non affecté
+                            </span>
+                        </td>
+                        <td class="text-nowrap">
+                            <span class="chip-mono" th:text="${#temporals.format(s.dateDebut, 'dd/MM/yy')}">01/01/26</span>
+                            <i class="bi bi-arrow-right text-muted small"></i>
+                            <span class="chip-mono" th:text="${#temporals.format(s.dateFin, 'dd/MM/yy')}">30/06/26</span>
+                        </td>
+                        <td><span th:replace="~{fragments/layout :: statutStage(${s.statut})}"></span></td>
+                        <td class="text-end">
+                            <div class="actions">
+                                <a th:href="@{/admin/stages/{id}(id=${s.id})}"
+                                   class="btn btn-outline-secondary btn-icon" title="Détail" aria-label="Détail">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a th:href="@{/admin/stages/{id}/modifier(id=${s.id})}"
+                                   class="btn btn-outline-secondary btn-icon" title="Modifier" aria-label="Modifier">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form th:action="@{/admin/stages/{id}/supprimer(id=${s.id})}" method="post"
+                                      class="m-0"
+                                      th:data-confirm="|Supprimer le stage « ${s.sujet} » ?|"
+                                      data-confirm-detail="Le stage et son suivi seront supprimés définitivement.">
+                                    <button type="submit" class="btn btn-outline-danger btn-icon"
+                                            title="Supprimer" aria-label="Supprimer">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-vide" data-filtre-vide="#tableStages" hidden>
+                <i class="bi bi-search"></i> Aucun stage ne correspond à la recherche.
+            </div>
+        </th:block>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

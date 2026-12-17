@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Étudiants')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-titre">
+        <div>
+            <div class="caption">Administration</div>
+            <h1><i class="bi bi-people"></i> Étudiants</h1>
+        </div>
+        <a th:href="@{/admin/etudiants/nouveau}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Nouvel étudiant
+        </a>
+    </div>
+
+    <div class="card table-card">
+        <!-- Aucun etudiant : Pip s'endort -->
+        <div th:if="${#lists.isEmpty(etudiants)}" class="empty-state">
+            <div th:replace="~{fragments/layout :: pip('sleepy', '')}"></div>
+            <h2>Aucun étudiant enregistré</h2>
+            <p>Ajoutez un premier étudiant pour pouvoir lui affecter un stage.</p>
+            <a th:href="@{/admin/etudiants/nouveau}" class="btn btn-outline-secondary">
+                <i class="bi bi-plus-lg"></i> Nouvel étudiant
+            </a>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(etudiants)}">
+            <div class="table-toolbar">
+                <span class="table-count">
+                    <strong data-filtre-compte="#tableEtudiants" th:text="${#lists.size(etudiants)}">0</strong>
+                    / <span th:text="${#lists.size(etudiants)}">0</span> étudiant(s)
+                </span>
+                <label class="table-search">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control" placeholder="Rechercher un étudiant"
+                           aria-label="Rechercher un étudiant" data-filtre="#tableEtudiants">
+                </label>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-qs align-middle mb-0" id="tableEtudiants">
+                    <thead>
+                    <tr>
+                        <th>Étudiant</th>
+                        <th>Matricule</th>
+                        <th>Filière</th>
+                        <th>Niveau</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${etudiants}">
+                        <td>
+                            <div class="cell-person">
+                                <span class="avatar avatar-sm avatar-soft"
+                                      th:text="${(#strings.isEmpty(e.prenom) ? '' : #strings.substring(e.prenom, 0, 1))
+                                               + (#strings.isEmpty(e.nom) ? '' : #strings.substring(e.nom, 0, 1))}">AB</span>
+                                <div>
+                                    <div class="nom" th:text="${e.nom + ' ' + e.prenom}">Nom Prénom</div>
+                                    <div class="sous" th:text="${e.email}">email</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="chip-mono" th:text="${e.matricule}">M001</span></td>
+                        <td th:text="${e.filiere}">Filière</td>
+                        <td th:text="${e.niveau}">Niveau</td>
+                        <td class="text-end">
+                            <div class="actions">
+                                <a th:href="@{/admin/etudiants/{id}/modifier(id=${e.id})}"
+                                   class="btn btn-outline-secondary btn-icon" title="Modifier"
+                                   aria-label="Modifier">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form th:action="@{/admin/etudiants/{id}/supprimer(id=${e.id})}" method="post"
+                                      class="m-0"
+                                      th:data-confirm="|Supprimer ${e.prenom} ${e.nom} ?|"
+                                      data-confirm-detail="L’étudiant sera retiré définitivement.">
+                                    <button type="submit" class="btn btn-outline-danger btn-icon"
+                                            title="Supprimer" aria-label="Supprimer">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-vide" data-filtre-vide="#tableEtudiants" hidden>
+                <i class="bi bi-search"></i> Aucun étudiant ne correspond à la recherche.
+            </div>
+        </th:block>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

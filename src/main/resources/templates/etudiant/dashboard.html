@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mon stage')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="hero">
+        <div class="hero-text">
+            <div class="caption">Mon stage</div>
+            <h1>Bonjour<th:block th:if="${utilisateurConnecte != null}">, <span th:text="${utilisateurConnecte.prenom}">Étudiant</span></th:block></h1>
+            <p>Déclarez votre avancement, déposez vos livrables et lisez les observations de votre encadrant.</p>
+        </div>
+        <div th:replace="~{fragments/layout :: pip('idle', 'pip-lg')}"></div>
+    </section>
+
+    <div th:if="${#lists.isEmpty(stages)}" class="alert alert-info">
+        <i class="bi bi-info-circle"></i>
+        Aucun stage ne vous est encore attribué. Contactez l'administration pédagogique.
+    </div>
+
+    <div class="row g-4" th:unless="${#lists.isEmpty(stages)}">
+        <div class="col-lg-6" th:each="s : ${stages}">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <h2 class="h5 mb-0" th:text="${s.sujet}">Sujet</h2>
+                        <span th:replace="~{fragments/layout :: statutStage(${s.statut})}"></span>
+                    </div>
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4">Entreprise</dt>
+                        <dd class="col-sm-8" th:text="${s.entreprise.nom}">Entreprise</dd>
+                        <dt class="col-sm-4">Encadrant</dt>
+                        <dd class="col-sm-8">
+                            <span th:if="${s.enseignant != null}"
+                                  th:text="${s.enseignant.prenom + ' ' + s.enseignant.nom}">Encadrant</span>
+                            <span th:if="${s.enseignant == null}" class="text-muted">Pas encore affecté</span>
+                        </dd>
+                        <dt class="col-sm-4">Période</dt>
+                        <dd class="col-sm-8">
+                            <span th:text="${#temporals.format(s.dateDebut, 'dd/MM/yyyy')}">01/01/2026</span>
+                            &rarr;
+                            <span th:text="${#temporals.format(s.dateFin, 'dd/MM/yyyy')}">30/06/2026</span>
+                        </dd>
+                    </dl>
+                </div>
+                <div class="card-footer bg-white border-0 pt-0">
+                    <a th:href="@{/etudiant/stages/{id}(id=${s.id})}" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-arrow-right-circle"></i> Voir le suivi de mon stage
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

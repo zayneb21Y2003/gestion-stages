@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tableau de bord')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="hero">
+        <div class="hero-text">
+            <div class="caption">Tableau de bord &middot; Administration</div>
+            <h1>Bonjour<th:block th:if="${utilisateurConnecte != null}">, <span th:text="${utilisateurConnecte.prenom}">Admin</span></th:block></h1>
+            <p>Les stages, les étudiants et leurs encadrants, en un coup d'œil.</p>
+            <a th:href="@{/admin/stages/nouveau}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Nouveau stage
+            </a>
+        </div>
+        <div th:replace="~{fragments/layout :: pip('idle', 'pip-lg')}"></div>
+    </section>
+
+    <!-- Totaux -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/admin/stages}" class="text-decoration-none text-reset">
+                <div class="card carte-stat shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small">Stages</div>
+                            <div class="valeur" th:text="${stats.getOrDefault('TOTAL_STAGES', 0)}">0</div>
+                        </div>
+                        <i class="bi bi-briefcase icone"></i>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/admin/etudiants}" class="text-decoration-none text-reset">
+                <div class="card carte-stat stat-etudiants shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small">Étudiants</div>
+                            <div class="valeur" th:text="${stats.getOrDefault('TOTAL_ETUDIANTS', 0)}">0</div>
+                        </div>
+                        <i class="bi bi-people icone"></i>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/admin/enseignants}" class="text-decoration-none text-reset">
+                <div class="card carte-stat stat-enseignants shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small">Enseignants</div>
+                            <div class="valeur" th:text="${stats.getOrDefault('TOTAL_ENSEIGNANTS', 0)}">0</div>
+                        </div>
+                        <i class="bi bi-person-badge icone"></i>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a th:href="@{/admin/entreprises}" class="text-decoration-none text-reset">
+                <div class="card carte-stat stat-entreprises shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small">Entreprises</div>
+                            <div class="valeur" th:text="${stats.getOrDefault('TOTAL_ENTREPRISES', 0)}">0</div>
+                        </div>
+                        <i class="bi bi-building icone"></i>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Repartition par statut -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold">
+                    <i class="bi bi-bar-chart"></i> Stages par statut
+                </div>
+                <div class="card-body">
+                    <div th:each="s : ${statuts}" class="mb-3"
+                         th:with="nb=${stats.getOrDefault(s.name(), 0)},
+                                  total=${stats.getOrDefault('TOTAL_STAGES', 0)}">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span th:replace="~{fragments/layout :: statutStage(${s})}"></span>
+                            <span><strong th:text="${nb}">0</strong> stage(s)</span>
+                        </div>
+                        <div class="progress" role="progressbar" style="height: .6rem;">
+                            <div class="progress-bar" th:classappend="'statut-' + ${s}"
+                                 th:style="'width: ' + ${total > 0 ? nb * 100 / total : 0} + '%'"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Derniers stages -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold d-flex justify-content-between">
+                    <span><i class="bi bi-clock-history"></i> Derniers stages</span>
+                    <a th:href="@{/admin/stages}" class="small">Voir tout</a>
+                </div>
+                <div class="card-body p-0">
+                    <div th:if="${#lists.isEmpty(derniersStages)}" class="p-3 text-muted">
+                        Aucun stage enregistré.
+                    </div>
+                    <table class="table table-hover table-qs align-middle mb-0" th:unless="${#lists.isEmpty(derniersStages)}">
+                        <thead>
+                        <tr>
+                            <th>Sujet</th>
+                            <th>Étudiant</th>
+                            <th>Statut</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="st : ${derniersStages}">
+                            <td><a th:href="@{/admin/stages/{id}(id=${st.id})}" th:text="${st.sujet}">Sujet</a></td>
+                            <td th:text="${st.etudiant != null} ? ${st.etudiant.prenom + ' ' + st.etudiant.nom} : '-'">Étudiant</td>
+                            <td><span th:replace="~{fragments/layout :: statutStage(${st.statut})}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

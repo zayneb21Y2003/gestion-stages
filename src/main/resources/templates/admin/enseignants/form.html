@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${enseignantForm.nouveau} ? 'Nouvel enseignant' : 'Modifier un enseignant')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <nav aria-label="fil d'Ariane">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/admin/enseignants}">Enseignants</a></li>
+            <li class="breadcrumb-item active" th:text="${enseignantForm.nouveau} ? 'Nouveau' : 'Modification'">Nouveau</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h1 class="h5 m-0"
+                        th:text="${enseignantForm.nouveau} ? 'Nouvel enseignant' : 'Modifier l’enseignant'">Enseignant</h1>
+                </div>
+                <div class="card-body">
+
+                    <div th:replace="~{fragments/layout :: erreurFormulaire}"></div>
+
+                    <form th:action="${enseignantForm.nouveau} ? @{/admin/enseignants} : @{/admin/enseignants/{id}(id=${enseignantForm.id})}"
+                          th:object="${enseignantForm}" method="post" novalidate>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="nom" class="form-label requis">Nom</label>
+                                <input type="text" th:field="*{nom}" class="form-control" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('nom')}" th:errors="*{nom}"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="prenom" class="form-label requis">Prénom</label>
+                                <input type="text" th:field="*{prenom}" class="form-control" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('prenom')}" th:errors="*{prenom}"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="email" class="form-label requis">Email</label>
+                                <input type="email" th:field="*{email}" class="form-control" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="motDePasse" class="form-label"
+                                       th:classappend="${enseignantForm.nouveau} ? 'requis'">Mot de passe</label>
+                                <input type="password" th:field="*{motDePasse}" class="form-control"
+                                       th:errorclass="is-invalid" autocomplete="new-password">
+                                <div class="form-text" th:unless="${enseignantForm.nouveau}">
+                                    Laisser vide pour conserver le mot de passe actuel.
+                                </div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('motDePasse')}" th:errors="*{motDePasse}"></div>
+                            </div>
+                            <div class="col-12">
+                                <label for="specialite" class="form-label requis">Spécialité</label>
+                                <input type="text" th:field="*{specialite}" class="form-control" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('specialite')}" th:errors="*{specialite}"></div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a th:href="@{/admin/enseignants}" class="btn btn-outline-secondary">Annuler</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg"></i> Enregistrer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nouvelle observation')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <nav aria-label="fil d'Ariane">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/enseignant/dashboard}">Mes étudiants</a></li>
+            <li class="breadcrumb-item">
+                <a th:href="@{/enseignant/stages/{id}(id=${stage.id})}" th:text="${stage.sujet}">Stage</a>
+            </li>
+            <li class="breadcrumb-item active">Nouvelle observation</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h1 class="h5 m-0"><i class="bi bi-chat-left-text"></i> Ajouter une observation</h1>
+                    <small class="text-muted">
+                        <th:block th:if="${livrableCible != null}">
+                            Sur le livrable : <strong th:text="${livrableCible.titre}">Livrable</strong>
+                        </th:block>
+                        <th:block th:if="${progressionCible != null}">
+                            Sur la progression : <strong th:text="${progressionCible.titre}">Progression</strong>
+                        </th:block>
+                        <th:block th:if="${livrableCible == null and progressionCible == null}">
+                            Observation générale sur le stage
+                        </th:block>
+                    </small>
+                </div>
+                <div class="card-body">
+
+                    <div th:replace="~{fragments/layout :: erreurFormulaire}"></div>
+
+                    <!-- Rappel du contenu commente -->
+                    <div class="bg-light border rounded p-2 mb-3 small texte-long"
+                         th:if="${progressionCible != null}" th:text="${progressionCible.description}">Description</div>
+                    <div class="bg-light border rounded p-2 mb-3 small"
+                         th:if="${livrableCible != null}">
+                        <div class="texte-long" th:if="${livrableCible.description}" th:text="${livrableCible.description}"></div>
+                        <a th:if="${!#strings.isEmpty(livrableCible.lien)}" th:href="${livrableCible.lien}" th:text="${livrableCible.lien}"
+                           target="_blank" rel="noopener noreferrer" class="lien-livrable"></a>
+                    </div>
+
+                    <form th:action="@{/enseignant/stages/{id}/observations(id=${stage.id})}"
+                          th:object="${observationForm}" method="post" novalidate>
+
+                        <input type="hidden" th:field="*{progressionId}">
+                        <input type="hidden" th:field="*{livrableId}">
+
+                        <label for="contenu" class="form-label requis">Observation / recommandation</label>
+                        <textarea th:field="*{contenu}" rows="6" class="form-control" th:errorclass="is-invalid"
+                                  placeholder="Vos remarques et recommandations pour l'étudiant..."></textarea>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('contenu')}" th:errors="*{contenu}"></div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a th:href="@{/enseignant/stages/{id}(id=${stage.id})}" class="btn btn-outline-secondary">Annuler</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-send"></i> Enregistrer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

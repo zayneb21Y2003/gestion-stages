@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Enseignants')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-titre">
+        <div>
+            <div class="caption">Administration</div>
+            <h1><i class="bi bi-person-badge"></i> Enseignants</h1>
+        </div>
+        <a th:href="@{/admin/enseignants/nouveau}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Nouvel enseignant
+        </a>
+    </div>
+
+    <div class="card table-card">
+        <div th:if="${#lists.isEmpty(enseignants)}" class="empty-state">
+            <div th:replace="~{fragments/layout :: pip('sleepy', '')}"></div>
+            <h2>Aucun enseignant enregistré</h2>
+            <p>Ajoutez des enseignants pour encadrer les stages.</p>
+            <a th:href="@{/admin/enseignants/nouveau}" class="btn btn-outline-secondary">
+                <i class="bi bi-plus-lg"></i> Nouvel enseignant
+            </a>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(enseignants)}">
+            <div class="table-toolbar">
+                <span class="table-count">
+                    <strong data-filtre-compte="#tableEnseignants" th:text="${#lists.size(enseignants)}">0</strong>
+                    / <span th:text="${#lists.size(enseignants)}">0</span> enseignant(s)
+                </span>
+                <label class="table-search">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control" placeholder="Rechercher un enseignant"
+                           aria-label="Rechercher un enseignant" data-filtre="#tableEnseignants">
+                </label>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-qs align-middle mb-0" id="tableEnseignants">
+                    <thead>
+                    <tr>
+                        <th>Enseignant</th>
+                        <th>Spécialité</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${enseignants}">
+                        <td>
+                            <div class="cell-person">
+                                <span class="avatar avatar-sm"
+                                      th:text="${(#strings.isEmpty(e.prenom) ? '' : #strings.substring(e.prenom, 0, 1))
+                                               + (#strings.isEmpty(e.nom) ? '' : #strings.substring(e.nom, 0, 1))}">AB</span>
+                                <div>
+                                    <div class="nom" th:text="${e.nom + ' ' + e.prenom}">Nom Prénom</div>
+                                    <div class="sous" th:text="${e.email}">email</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td th:text="${e.specialite}">Spécialité</td>
+                        <td class="text-end">
+                            <div class="actions">
+                                <a th:href="@{/admin/enseignants/{id}/modifier(id=${e.id})}"
+                                   class="btn btn-outline-secondary btn-icon" title="Modifier"
+                                   aria-label="Modifier">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form th:action="@{/admin/enseignants/{id}/supprimer(id=${e.id})}" method="post"
+                                      class="m-0"
+                                      th:data-confirm="|Supprimer ${e.prenom} ${e.nom} ?|"
+                                      data-confirm-detail="L’enseignant sera retiré définitivement.">
+                                    <button type="submit" class="btn btn-outline-danger btn-icon"
+                                            title="Supprimer" aria-label="Supprimer">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-vide" data-filtre-vide="#tableEnseignants" hidden>
+                <i class="bi bi-search"></i> Aucun enseignant ne correspond à la recherche.
+            </div>
+        </th:block>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

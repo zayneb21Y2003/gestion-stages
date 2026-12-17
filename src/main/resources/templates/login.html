@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Connexion')}"></head>
+<body class="page-login">
+
+<main class="login-page">
+    <h1 class="visually-hidden">Connexion à la gestion des stages</h1>
+
+    <!-- La scene (680 x 570 px) est reduite par login.js sur les petits ecrans -->
+    <div class="login-fit" id="loginFit">
+        <div class="login-scene" id="loginScene">
+            <!-- Marqueurs lus par login.js : echec de connexion, deconnexion -->
+            <span hidden id="marqueurErreur" th:if="${param.error}"></span>
+            <span hidden id="marqueurDeconnexion" th:if="${param.logout}"></span>
+
+            <!-- Pip, derriere la carte (la carte cache le bas de sa tete) -->
+            <div id="pip" class="login-pip"></div>
+
+            <div class="login-card">
+                <div class="caption">Gestion des stages &middot; IIT</div>
+                <div class="login-title">Bon retour</div>
+
+                <span class="login-status is-error" th:if="${param.error}">
+                    <i class="bi bi-x-circle"></i> Connexion refusée
+                </span>
+                <span class="login-status is-ok" th:if="${param.logout}">
+                    <i class="bi bi-check-circle"></i> Vous êtes déconnecté
+                </span>
+
+                <!-- POST traite par Spring Security ; th:action ajoute le jeton CSRF -->
+                <form th:action="@{/login}" method="post" id="loginForm" novalidate>
+                    <label class="pip-field pip-field-email" id="fieldEmail" for="username">
+                        <span class="pip-field-label">Email</span>
+                        <input type="email" id="username" name="username" class="pip-field-input"
+                               autocomplete="username" spellcheck="false" autocapitalize="off" required>
+                        <span class="pip-field-hint" id="hintEmail" aria-live="polite">Ajoutez le domaine</span>
+                    </label>
+
+                    <label class="pip-field pip-field-password" id="fieldPassword" for="password">
+                        <span class="pip-field-label">Mot de passe</span>
+                        <input type="password" id="password" name="password" class="pip-field-input pip-field-dots"
+                               autocomplete="current-password" required>
+                        <span class="pip-field-hint" id="hintPassword" aria-live="polite">Mot de passe requis</span>
+                    </label>
+
+                    <button type="submit" class="pip-button" id="loginButton">
+                        <span class="pip-button-label pip-button-rest">Se connecter</span>
+                        <span class="pip-button-label pip-button-busy"><i class="pip-spinner"></i>Vérification</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Les mains de Pip, posees sur le bord de la carte -->
+            <div class="pip-hand" id="handLeft" style="transform: translate(448px,172px)">
+                <div class="pip-palm"></div>
+                <div class="pip-finger" style="left:16px"></div>
+                <div class="pip-finger" style="left:24px"></div>
+                <div class="pip-finger" style="left:32px"></div>
+            </div>
+            <div class="pip-hand" id="handRight" style="transform: translate(592px,172px)">
+                <div class="pip-palm"></div>
+                <div class="pip-finger" style="left:16px"></div>
+                <div class="pip-finger" style="left:24px"></div>
+                <div class="pip-finger" style="left:32px"></div>
+            </div>
+        </div>
+    </div>
+
+    <p class="login-foot">Espace réservé aux administrateurs, enseignants et étudiants de l'IIT.</p>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/login.js}"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Déposer un livrable')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <nav aria-label="fil d'Ariane">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/etudiant/dashboard}">Mon stage</a></li>
+            <li class="breadcrumb-item">
+                <a th:href="@{/etudiant/stages/{id}(id=${stage.id})}" th:text="${stage.sujet}">Stage</a>
+            </li>
+            <li class="breadcrumb-item active">Déposer un livrable</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h1 class="h5 m-0"><i class="bi bi-upload"></i> Déposer un livrable</h1>
+                    <small class="text-muted">Indiquez un lien (HTTP/HTTPS) et/ou une description.</small>
+                </div>
+                <div class="card-body">
+
+                    <div th:replace="~{fragments/layout :: erreurFormulaire}"></div>
+
+                    <form th:action="@{/etudiant/stages/{id}/livrables(id=${stage.id})}"
+                          th:object="${livrableForm}" method="post" novalidate>
+
+                        <div class="mb-3">
+                            <label for="titre" class="form-label requis">Titre</label>
+                            <input type="text" th:field="*{titre}" class="form-control" th:errorclass="is-invalid"
+                                   placeholder="Ex. : Rapport de mi-parcours">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('titre')}" th:errors="*{titre}"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="lien" class="form-label">Lien</label>
+                            <input type="url" th:field="*{lien}" class="form-control" th:errorclass="is-invalid"
+                                   placeholder="https://...">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('lien')}" th:errors="*{lien}"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea th:field="*{description}" rows="5" class="form-control"
+                                      th:errorclass="is-invalid"></textarea>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="progressionId" class="form-label">Étape de progression (facultatif)</label>
+                            <select th:field="*{progressionId}" class="form-select" th:errorclass="is-invalid">
+                                <option value="">-- Livrable général (aucune étape) --</option>
+                                <option th:each="p : ${progressions}" th:if="${p.statut.name() != 'VALIDEE'}"
+                                        th:value="${p.id}" th:text="${p.titre}">Progression</option>
+                            </select>
+                            <div class="form-text">Les étapes déjà validées ne peuvent plus recevoir de livrable.</div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a th:href="@{/etudiant/stages/{id}(id=${stage.id})} + '#livrables'"
+                               class="btn btn-outline-secondary">Annuler</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-upload"></i> Déposer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

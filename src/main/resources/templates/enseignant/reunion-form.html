@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${reunionForm.nouveau} ? 'Nouvelle réunion' : 'Modifier la réunion')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <nav aria-label="fil d'Ariane">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/enseignant/dashboard}">Mes étudiants</a></li>
+            <li class="breadcrumb-item">
+                <a th:href="@{/enseignant/stages/{id}(id=${stage.id})}" th:text="${stage.sujet}">Stage</a>
+            </li>
+            <li class="breadcrumb-item active" th:text="${reunionForm.nouveau} ? 'Nouvelle réunion' : 'Modification'">Réunion</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h1 class="h5 m-0">
+                        <i class="bi bi-calendar-event"></i>
+                        <span th:text="${reunionForm.nouveau} ? 'Planifier une réunion de suivi' : 'Modifier la réunion'">Réunion</span>
+                    </h1>
+                    <small class="text-muted"
+                           th:text="${stage.etudiant.prenom + ' ' + stage.etudiant.nom + ' - ' + stage.sujet}">Stage</small>
+                </div>
+                <div class="card-body">
+
+                    <div th:replace="~{fragments/layout :: erreurFormulaire}"></div>
+
+                    <form th:action="${reunionForm.nouveau}
+                                     ? @{/enseignant/stages/{id}/reunions(id=${stage.id})}
+                                     : @{/enseignant/stages/{id}/reunions/{rid}(id=${stage.id}, rid=${reunionForm.id})}"
+                          th:object="${reunionForm}" method="post" novalidate>
+
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label for="dateHeure" class="form-label requis">Date et heure</label>
+                                <input type="datetime-local" th:field="*{dateHeure}" class="form-control"
+                                       th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('dateHeure')}" th:errors="*{dateHeure}"></div>
+                            </div>
+                            <div class="col-md-7">
+                                <label for="objet" class="form-label requis">Objet</label>
+                                <input type="text" th:field="*{objet}" class="form-control" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('objet')}" th:errors="*{objet}"></div>
+                            </div>
+                            <div class="col-12">
+                                <label for="compteRendu" class="form-label">Compte rendu</label>
+                                <textarea th:field="*{compteRendu}" rows="6" class="form-control"
+                                          th:errorclass="is-invalid"></textarea>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('compteRendu')}" th:errors="*{compteRendu}"></div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a th:href="@{/enseignant/stages/{id}(id=${stage.id})} + '#reunions'"
+                               class="btn btn-outline-secondary">Annuler</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg"></i> Enregistrer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
