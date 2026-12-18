@@ -13,6 +13,23 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
+
+////Nous vérifierons les autorisations suivantes :
+//Route	Accès autorisé
+///login	Public
+///css/**, /js/**, /images/**	Public, pour les ressources statiques nécessaires
+///admin/**	Administrateur
+///enseignant/**	Enseignant
+///etudiant/**	Étudiant
+///api/**	À configurer avec Nour selon les endpoints et leurs droits
+//Nous vérifierons également :
+//- L'intégration de la page de connexion personnalisée.
+//- La protection CSRF des formulaires Thymeleaf.
+//- La gestion des sessions et de la déconnexion.
+//- Les redirections après authentification.//
+//- La gestion des accès interdits.
+
+//Authentification et vérification du rôle
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -84,9 +101,13 @@ public class SecurityConfig {
 
         http.formLogin(form -> form
 
-            .loginPage("/login")
+        	    .loginPage("/login")
 
-            .successHandler((request, response, auth) -> {
+        	    .loginProcessingUrl("/login")
+
+        	    .failureUrl("/login?error")
+
+        	    .successHandler((request, response, auth) -> {
 
                 boolean admin = auth.getAuthorities()
                     .stream()

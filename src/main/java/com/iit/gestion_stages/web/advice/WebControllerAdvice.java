@@ -31,23 +31,34 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 @ControllerAdvice(basePackages = "com.iit.gestion_stages.web")
 public class WebControllerAdvice {
+	private static final Map<String, String> LIBELLES_STAGE =
+	        new LinkedHashMap<>();
 
-    private static final Map<String, String> LIBELLES_STAGE =
-            new LinkedHashMap<>();
+	private static final Map<String, String> LIBELLES_PROGRESSION =
+	        new LinkedHashMap<>();
 
-    private static final Map<String, String> LIBELLES_PROGRESSION =
-            new LinkedHashMap<>();
+	private static final Map<String, String> LIBELLES_SOUTENANCE =
+	        new LinkedHashMap<>();
+	static {
 
-    static {
-        LIBELLES_STAGE.put("PLANIFIE", "Planifié");
-        LIBELLES_STAGE.put("EN_COURS", "En cours");
-        LIBELLES_STAGE.put("TERMINE", "Terminé");
-        LIBELLES_STAGE.put("ANNULE", "Annulé");
+	    // Statuts du stage
+	    LIBELLES_STAGE.put("PLANIFIE", "En attente");
+	    LIBELLES_STAGE.put("EN_COURS", "En cours");
+	    LIBELLES_STAGE.put("TERMINE", "Terminé");
+	    LIBELLES_STAGE.put("ANNULE", "Annulé");
+	    LIBELLES_STAGE.put("INTERROMPU", "Interrompu");
 
-        LIBELLES_PROGRESSION.put("EN_ATTENTE", "En attente");
-        LIBELLES_PROGRESSION.put("VALIDEE", "Validée");
-        LIBELLES_PROGRESSION.put("A_CORRIGER", "À corriger");
-    }
+	    // Statuts des progressions
+	    LIBELLES_PROGRESSION.put("EN_ATTENTE", "En attente");
+	    LIBELLES_PROGRESSION.put("VALIDEE", "Validée");
+	    LIBELLES_PROGRESSION.put("A_CORRIGER", "À corriger");
+
+	    // Statuts de la soutenance
+	    LIBELLES_SOUTENANCE.put("NON_PLANIFIEE", "Non planifiée");
+	    LIBELLES_SOUTENANCE.put("PLANIFIEE", "Planifiée");
+	    LIBELLES_SOUTENANCE.put("REALISEE", "Réalisée");
+	    LIBELLES_SOUTENANCE.put("ANNULEE", "Annulée");
+	}
 
     private final ControleAcces controleAcces;
 
@@ -60,19 +71,30 @@ public class WebControllerAdvice {
     // ------------------------------------------------------------
 
     @ModelAttribute
-    public void attributsCommuns(Model model, HttpServletRequest request) {
+    public void attributsCommuns(
+            Model model, HttpServletRequest request) {
 
-        Utilisateur utilisateur = chercherUtilisateurConnecte();
+        Utilisateur utilisateur =
+                chercherUtilisateurConnecte();
 
-        // Chemin de la page (sans le contexte), pour le lien actif de la navbar
         model.addAttribute("cheminCourant",
                 request.getRequestURI().substring(
                         request.getContextPath().length()));
 
-        model.addAttribute("utilisateurConnecte", utilisateur);
-        model.addAttribute("roleConnecte", RoleWeb.de(utilisateur));
-        model.addAttribute("libellesStage", LIBELLES_STAGE);
-        model.addAttribute("libellesProgression", LIBELLES_PROGRESSION);
+        model.addAttribute("utilisateurConnecte",
+                utilisateur);
+
+        model.addAttribute("roleConnecte",
+                RoleWeb.de(utilisateur));
+
+        model.addAttribute("libellesStage",
+                LIBELLES_STAGE);
+
+        model.addAttribute("libellesProgression",
+                LIBELLES_PROGRESSION);
+
+        model.addAttribute("libellesSoutenance",
+                LIBELLES_SOUTENANCE);
     }
 
     // ------------------------------------------------------------

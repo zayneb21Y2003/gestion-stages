@@ -101,9 +101,18 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                     <div>
                         <h3 class="h6 mb-0" th:text="${p.titre}">Titre</h3>
-                        <small class="text-muted">
-                            Déclarée le <span th:text="${#temporals.format(p.dateDeclaration, 'dd/MM/yyyy HH:mm')}">date</span>
-                        </small>
+                        <div class="small text-muted">
+                            <div>
+                                <i class="bi bi-calendar"></i>
+                                Déclarée le :
+                                <span th:text="${#temporals.format(p.dateDeclaration, 'dd/MM/yyyy HH:mm')}">date</span>
+                            </div>
+                            <div th:if="${p.dateDerniereModification != null}">
+                                <i class="bi bi-pencil-square"></i>
+                                Dernière modification par l'étudiant le :
+                                <span th:text="${#temporals.format(p.dateDerniereModification, 'dd/MM/yyyy HH:mm')}">date</span>
+                            </div>
+                        </div>
                     </div>
                     <span th:replace="~{fragments/layout :: statutProgression(${p.statut})}"></span>
                 </div>

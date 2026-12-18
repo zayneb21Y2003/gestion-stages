@@ -1255,3 +1255,12 @@ td.actions > .actions-inner {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+
+/* Statut du stage interrompu et statuts de soutenance. */
+.statut-INTERROMPU    { background-color: #fff3d1; color: #7a5a00; }
+.statut-NON_PLANIFIEE { background-color: #ecebe7; color: #5b5850; }
+.statut-PLANIFIEE     { background-color: #e3edf9; color: #254976; }
+.statut-REALISEE      { background-color: #dff6ea; color: #1d6b47; }
+.statut-ANNULEE       { background-color: #fde7e6; color: #b3262c; }
+.progress-bar.statut-INTERROMPU { background-color: #b08426; }

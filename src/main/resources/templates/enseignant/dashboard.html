@@ -1,61 +1,237 @@
 <!DOCTYPE html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Mes étudiants encadrés')}"></head>
+
+<head th:replace="~{fragments/layout :: head('Mes stages')}"></head>
+
 <body>
+
 <nav th:replace="~{fragments/layout :: navbar}"></nav>
 
 <main class="container">
+
     <div th:replace="~{fragments/layout :: flash}"></div>
 
+    <!-- Presentation -->
+
     <section class="hero">
+
         <div class="hero-text">
-            <div class="caption">Mes étudiants encadrés &middot; <span th:text="${#lists.size(stages)} + ' stage(s)'">0 stage(s)</span></div>
-            <h1>Bonjour<th:block th:if="${utilisateurConnecte != null}">, <span th:text="${utilisateurConnecte.prenom}">Enseignant</span></th:block></h1>
-            <p>Suivez l'avancement de vos stagiaires, validez leurs étapes et laissez vos observations.</p>
+
+            <div class="caption">
+
+                Mes stages &middot;
+
+                <span th:text="${#lists.size(stages)} + ' stage(s)'">
+                    0 stage(s)
+                </span>
+
+            </div>
+
+            <h1>
+                Bonjour<th:block th:if="${utilisateurConnecte != null}">,
+                    <span th:text="${utilisateurConnecte.prenom}">
+                        Enseignant
+                    </span>
+                </th:block>
+            </h1>
+
+            <p>
+                Consultez vos propositions d'encadrement,
+                suivez l'avancement de vos stagiaires,
+                validez leurs étapes et laissez vos observations.
+            </p>
+
         </div>
+
         <div th:replace="~{fragments/layout :: pip('idle', 'pip-lg')}"></div>
+
     </section>
 
-    <div th:if="${#lists.isEmpty(stages)}" class="alert alert-info">
+    <!-- Aucun stage -->
+
+    <div th:if="${#lists.isEmpty(stages)}"
+         class="alert alert-info">
+
         <i class="bi bi-info-circle"></i>
-        Aucun étudiant ne vous est affecté pour le moment.
+
+        Aucun stage ne vous est affecté pour le moment.
+
     </div>
 
-    <div class="row g-4" th:unless="${#lists.isEmpty(stages)}">
-        <div class="col-md-6 col-xl-4" th:each="s : ${stages}">
+    <!-- Liste des stages -->
+
+    <div class="row g-4"
+         th:unless="${#lists.isEmpty(stages)}">
+
+        <div class="col-md-6 col-xl-4"
+             th:each="s : ${stages}">
+
             <div class="card shadow-sm h-100">
+
                 <div class="card-body">
+
+                    <!-- Sujet et statut -->
+
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <h2 class="h6 fw-semibold mb-0" th:text="${s.sujet}">Sujet</h2>
-                        <span th:replace="~{fragments/layout :: statutStage(${s.statut})}"></span>
+
+                        <h2 class="h6 fw-semibold mb-0"
+                            th:text="${s.sujet}">
+                            Sujet
+                        </h2>
+
+                        <span th:replace="~{fragments/layout :: statutStage(${s.statut})}">
+                        </span>
+
                     </div>
+
+                    <!-- Etudiant -->
+
                     <p class="mb-1">
+
                         <i class="bi bi-person"></i>
-                        <span th:text="${s.etudiant.prenom + ' ' + s.etudiant.nom}">Étudiant</span>
-                        <small class="text-muted" th:text="${s.etudiant.filiere + ' - ' + s.etudiant.niveau}">Filière</small>
+
+                        <span th:text="${s.etudiant.prenom + ' ' + s.etudiant.nom}">
+                            Étudiant
+                        </span>
+
+                        <small class="text-muted"
+                               th:text="${s.etudiant.filiere + ' - ' + s.etudiant.niveau}">
+                            Filière
+                        </small>
+
                     </p>
+
+                    <!-- Entreprise -->
+
                     <p class="mb-1">
+
                         <i class="bi bi-building"></i>
-                        <span th:text="${s.entreprise.nom}">Entreprise</span>
+
+                        <span th:text="${s.entreprise.nom}">
+                            Entreprise
+                        </span>
+
                     </p>
+
+                    <!-- Dates -->
+
                     <p class="small text-muted mb-0">
+
                         <i class="bi bi-calendar"></i>
-                        <span th:text="${#temporals.format(s.dateDebut, 'dd/MM/yyyy')}">01/01/2026</span>
+
+                        <span th:text="${#temporals.format(s.dateDebut, 'dd/MM/yyyy')}">
+                            01/01/2026
+                        </span>
+
                         &rarr;
-                        <span th:text="${#temporals.format(s.dateFin, 'dd/MM/yyyy')}">30/06/2026</span>
+
+                        <span th:text="${#temporals.format(s.dateFin, 'dd/MM/yyyy')}">
+                            30/06/2026
+                        </span>
+
                     </p>
+
                 </div>
+
                 <div class="card-footer bg-white border-0 pt-0">
-                    <a th:href="@{/enseignant/stages/{id}(id=${s.id})}" class="btn btn-primary btn-sm w-100">
-                        <i class="bi bi-arrow-right-circle"></i> Suivre ce stage
-                    </a>
+
+                    <!-- CAS 1 : proposition d'encadrement -->
+
+                    <div th:if="${s.statut.name() == 'PLANIFIE'}">
+
+                        <p class="small text-muted mb-3">
+
+                            <i class="bi bi-info-circle"></i>
+
+                            Proposition d'encadrement en attente
+                            de votre décision.
+
+                        </p>
+
+                        <div class="d-flex gap-2">
+
+                            <!-- Accepter -->
+
+                            <form method="post"
+                                  class="flex-fill"
+                                  th:action="@{/enseignant/stages/{id}/accepter(id=${s.id})}">
+
+                                <button type="submit"
+                                        class="btn btn-success btn-sm w-100">
+
+                                    <i class="bi bi-check-circle"></i>
+
+                                    Accepter
+
+                                </button>
+
+                            </form>
+
+                            <!-- Refuser -->
+
+                            <form method="post"
+                                  class="flex-fill"
+                                  th:action="@{/enseignant/stages/{id}/refuser(id=${s.id})}">
+
+                                <button type="submit"
+                                        class="btn btn-outline-danger btn-sm w-100">
+
+                                    <i class="bi bi-x-circle"></i>
+
+                                    Refuser
+
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                    <!-- CAS 2 : stage en cours -->
+
+                    <div th:if="${s.statut.name() == 'EN_COURS'}">
+
+                        <a th:href="@{/enseignant/stages/{id}(id=${s.id})}"
+                           class="btn btn-primary btn-sm w-100">
+
+                            <i class="bi bi-arrow-right-circle"></i>
+
+                            Suivre ce stage
+
+                        </a>
+
+                    </div>
+
+                    <!-- CAS 3 : stage termine ou interrompu -->
+
+                    <div th:if="${s.statut.name() == 'TERMINE'
+                              or s.statut.name() == 'INTERROMPU'}">
+
+                        <a th:href="@{/enseignant/stages/{id}(id=${s.id})}"
+                           class="btn btn-outline-secondary btn-sm w-100">
+
+                            <i class="bi bi-eye"></i>
+
+                            Consulter ce stage
+
+                        </a>
+
+                    </div>
+
                 </div>
+
             </div>
+
         </div>
+
     </div>
+
 </main>
 
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
 </body>
 </html>

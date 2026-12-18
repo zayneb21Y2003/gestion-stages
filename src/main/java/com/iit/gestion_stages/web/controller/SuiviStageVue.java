@@ -21,12 +21,11 @@ import com.iit.gestion_stages.service.IReunionService;
 import com.iit.gestion_stages.service.IStageService;
 
 /**
- * Prepare les donnees d'affichage du suivi d'un stage (reunions,
- * progressions, livrables, observations). Utilise par les pages de
- * detail admin, enseignant et etudiant.
+ * Preparation des informations de suivi destinees
+ * aux vues Thymeleaf.
  *
- * Ce n'est pas un bean Spring : chaque controleur l'instancie avec
- * ses propres services. Les controles d'acces restent dans les services.
+ * Les regles metier et les controles d'acces
+ * restent dans les services.
  */
 public final class SuiviStageVue {
 
@@ -36,11 +35,15 @@ public final class SuiviStageVue {
     private final ILivrableService livrableService;
     private final IObservationService observationService;
 
-    public SuiviStageVue(IStageService stageService,
-                         IReunionService reunionService,
-                         IProgressionService progressionService,
-                         ILivrableService livrableService,
-                         IObservationService observationService) {
+    // Constructeur
+
+    public SuiviStageVue(
+
+            IStageService stageService,
+            IReunionService reunionService,
+            IProgressionService progressionService,
+            ILivrableService livrableService,
+            IObservationService observationService) {
 
         this.stageService = stageService;
         this.reunionService = reunionService;
@@ -49,94 +52,251 @@ public final class SuiviStageVue {
         this.observationService = observationService;
     }
 
-    /** Ajoute au modele toutes les donnees de suivi du stage. */
+    // ---------------------------------------------------------
+    // Preparation des donnees de suivi
+    // ---------------------------------------------------------
+
     public Stage remplir(Model model, Long stageId) {
 
         Stage stage = stageService.findById(stageId);
 
-        List<Reunion> reunions = reunionService.findByStage(stageId)
-                .stream()
-                .sorted(Comparator.comparing(Reunion::getDateHeure,
-                        Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+        // 1. Recuperer et trier les reunions
+
+        List<Reunion> reunions =
+                reunionService.findByStage(stageId)
+
+                    .stream()
+
+                    .sorted(Comparator.comparing(
+                            Reunion::getDateHeure,
+                            Comparator.nullsLast(
+                                Comparator.naturalOrder())))
+
+                    .toList();
+
+        // 2. Recuperer les progressions et les livrables
 
         List<Progression> progressions =
                 progressionService.findByStage(stageId);
 
-        List<Livrable> livrables = livrableService.findByStage(stageId);
+        List<Livrable> livrables =
+                livrableService.findByStage(stageId);
 
-        Map<Long, List<Observation>> observationsParProgression =
-                new LinkedHashMap<>();
-        Map<Long, List<Livrable>> livrablesParProgression =
-                new LinkedHashMap<>();
+        // 3. Initialiser les structures d'affichage
+
+        Map<Long, List<Observation>>
+                observationsParProgression =
+                    new LinkedHashMap<>();
+
+        Map<Long, List<Livrable>>
+                livrablesParProgression =
+                    new LinkedHashMap<>();
+
+        Map<Long, List<Observation>>
+                observationsParLivrable =
+                    new LinkedHashMap<>();
+
+        Map<Long, List<Observation>>
+                observationsLieesParProgression =
+                    new LinkedHashMap<>();
+
+        Map<Long, List<Observation>>
+                observationsLieesParLivrable =
+                    new LinkedHashMap<>();
+
+        // -----------------------------------------------------
+        // 4. Organiser les observations des livrables
+        // -----------------------------------------------------
+
+        for (Livrable livrable : livrables) {
+
+            Long livrableId = livrable.getId();
+
+            // Observations directes du livrable
+
+            observationsParLivrable.put(
+
+                    livrableId,
+
+                    observationService.findByLivrable(
+                            livrableId));
+
+            // Observations directes du livrable
+            // et observations de sa progression
+
+            observationsLieesParLivrable.put(
+
+                    livrableId,
+
+                    observationService.findToutesByLivrable(
+                            livrableId));
+        }
+
+        // -----------------------------------------------------
+        // 5. Organiser les informations des progressions
+        // -----------------------------------------------------
 
         for (Progression progression : progressions) {
 
-            observationsParProgression.put(progression.getId(),
-                    observationService.findDirectesByProgression(
-                            progression.getId()));
+            Long progressionId = progression.getId();
 
-            livrablesParProgression.put(progression.getId(),
+            // Observations directes de la progression
+
+            observationsParProgression.put(
+
+                    progressionId,
+
+                    observationService
+                        .findDirectesByProgression(
+                            progressionId));
+
+            // Livrables associes a cette progression
+
+            List<Livrable> livrablesAssocies =
                     livrables.stream()
-                        .filter(l -> l.getProgression() != null
+
+                        .filter(livrable ->
+                            livrable.getProgression() != null
+
                             && Objects.equals(
-                                l.getProgression().getId(),
-                                progression.getId()))
-                        .toList());
+                                livrable.getProgression()
+                                        .getId(),
+                                progressionId))
+
+                        .toList();
+
+            livrablesParProgression.put(
+                    progressionId,
+                    livrablesAssocies);
+
+            // Observations de la progression
+            // et de tous ses livrables
+
+            observationsLieesParProgression.put(
+
+                    progressionId,
+
+                    observationService
+                        .findToutesByProgression(
+                            progressionId));
         }
 
-        Map<Long, List<Observation>> observationsParLivrable =
-                new LinkedHashMap<>();
-
-        for (Livrable livrable : livrables) {
-            observationsParLivrable.put(livrable.getId(),
-                    observationService.findByLivrable(livrable.getId()));
-        }
+        // -----------------------------------------------------
+        // 6. Transmettre les donnees au template
+        // -----------------------------------------------------
 
         model.addAttribute("stage", stage);
+
         model.addAttribute("reunions", reunions);
+
         model.addAttribute("progressions", progressions);
+
         model.addAttribute("livrables", livrables);
-        model.addAttribute("livrablesParProgression", livrablesParProgression);
-        model.addAttribute("observationsGenerales",
-                observationService.findGeneralesByStage(stageId));
-        model.addAttribute("observationsParProgression",
+
+        model.addAttribute(
+                "livrablesParProgression",
+                livrablesParProgression);
+
+        model.addAttribute(
+                "observationsGenerales",
+
+                observationService.findGeneralesByStage(
+                        stageId));
+
+        model.addAttribute(
+                "observationsParProgression",
                 observationsParProgression);
-        model.addAttribute("observationsParLivrable",
+
+        model.addAttribute(
+                "observationsParLivrable",
                 observationsParLivrable);
+
+        model.addAttribute(
+                "observationsLieesParProgression",
+                observationsLieesParProgression);
+
+        model.addAttribute(
+                "observationsLieesParLivrable",
+                observationsLieesParLivrable);
 
         return stage;
     }
 
-    public Reunion trouverReunion(Long stageId, Long reunionId) {
+    // ---------------------------------------------------------
+    // Rechercher une reunion appartenant au stage
+    // ---------------------------------------------------------
 
-        return reunionService.findByStage(stageId).stream()
-                .filter(r -> Objects.equals(r.getId(), reunionId))
+    public Reunion trouverReunion(
+            Long stageId, Long reunionId) {
+
+        return reunionService.findByStage(stageId)
+
+                .stream()
+
+                .filter(reunion ->
+                        Objects.equals(
+                            reunion.getId(), reunionId))
+
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Réunion introuvable : " + reunionId));
+
+                .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                        "Reunion introuvable : " + reunionId));
     }
 
-    public Progression trouverProgression(Long stageId,
-                                          Long progressionId) {
+    // ---------------------------------------------------------
+    // Rechercher une progression appartenant au stage
+    // ---------------------------------------------------------
 
-        return progressionService.findByStage(stageId).stream()
-                .filter(p -> Objects.equals(p.getId(), progressionId))
+    public Progression trouverProgression(
+            Long stageId, Long progressionId) {
+
+        return progressionService.findByStage(stageId)
+
+                .stream()
+
+                .filter(progression ->
+                        Objects.equals(
+                            progression.getId(),
+                            progressionId))
+
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Progression introuvable : " + progressionId));
+
+                .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                        "Progression introuvable : "
+                        + progressionId));
     }
 
-    public Livrable trouverLivrable(Long stageId, Long livrableId) {
+    // ---------------------------------------------------------
+    // Rechercher un livrable appartenant au stage
+    // ---------------------------------------------------------
 
-        return livrableService.findByStage(stageId).stream()
-                .filter(l -> Objects.equals(l.getId(), livrableId))
+    public Livrable trouverLivrable(
+            Long stageId, Long livrableId) {
+
+        return livrableService.findByStage(stageId)
+
+                .stream()
+
+                .filter(livrable ->
+                        Objects.equals(
+                            livrable.getId(),
+                            livrableId))
+
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(
+
+                .orElseThrow(() ->
+                    new ResourceNotFoundException(
                         "Livrable introuvable : " + livrableId));
     }
 
+    // ---------------------------------------------------------
+    // Recuperer les progressions d'un stage
+    // ---------------------------------------------------------
+
     public List<Progression> progressions(Long stageId) {
+
         return progressionService.findByStage(stageId);
     }
 }

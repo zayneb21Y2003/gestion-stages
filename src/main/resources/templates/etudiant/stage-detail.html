@@ -42,17 +42,39 @@
                         <dd class="col-sm-8">
                             <th:block th:if="${stage.enseignant != null}">
                                 <span th:text="${stage.enseignant.prenom + ' ' + stage.enseignant.nom}">Encadrant</span>
-                                <small class="d-block text-muted" th:text="${stage.enseignant.email}">email</small>
                             </th:block>
-                            <span th:if="${stage.enseignant == null}" class="text-muted">Pas encore affecté</span>
+                            <span th:if="${stage.enseignant == null}" class="text-muted">Encadrement non confirmé</span>
                         </dd>
                     </dl>
                 </div>
+            </div>
+            <div class="mt-3" th:if="${stage.statut.name() == 'TERMINE'}">
+                <strong>Soutenance :</strong>
+                <span th:if="${stage.statutSoutenance != null}" class="badge statut"
+                      th:classappend="'statut-' + ${stage.statutSoutenance}"
+                      th:text="${libellesSoutenance.get(stage.statutSoutenance.name())}">Statut</span>
+                <span th:if="${stage.statutSoutenance == null}" class="text-muted">Non planifiée</span>
+                <span th:if="${stage.dateSoutenance != null}"
+                      th:text="${#temporals.format(stage.dateSoutenance, 'dd/MM/yyyy HH:mm')}">Date</span>
             </div>
             <p class="texte-long mt-3 mb-0" th:if="${stage.description}" th:text="${stage.description}">Description</p>
         </div>
     </div>
 
+    <div class="alert alert-info" th:if="${stageEnAttente}">
+        Le suivi sera disponible dès que l'encadrement sera accepté.
+    </div>
+    <div class="alert alert-warning" th:if="${stageInterrompu}">
+        Ce stage est interrompu. Vous pouvez consulter son historique uniquement.
+    </div>
+    <div class="alert alert-info" th:if="${stageTermine}">
+        Ce stage est terminé. Les données de suivi restent consultables.
+    </div>
+    <div class="alert alert-secondary" th:if="${stageAnnule}">
+        Ce stage est annulé. Le suivi n'est pas disponible.
+    </div>
+
+    <th:block th:if="${suiviAccessible}">
     <!-- Navigation interne -->
     <ul class="nav nav-pills mb-4 gap-1">
         <li class="nav-item"><a class="nav-link" href="#reunions"><i class="bi bi-calendar-event"></i> Réunions</a></li>
@@ -80,7 +102,7 @@
     <section id="progressions" class="card shadow-sm mb-4 section-suivi">
         <div class="card-header d-flex justify-content-between align-items-center">
             <span><i class="bi bi-list-check"></i> Avancement de mes travaux</span>
-            <a th:href="@{/etudiant/stages/{id}/progressions/nouvelle(id=${stage.id})}" class="btn btn-sm btn-primary">
+            <a th:if="${peutDeclarerProgression}" th:href="@{/etudiant/stages/{id}/progressions/nouvelle(id=${stage.id})}" class="btn btn-sm btn-primary">
                 <i class="bi bi-plus-lg"></i> Déclarer un avancement
             </a>
         </div>
@@ -91,9 +113,18 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                     <div>
                         <h3 class="h6 mb-0" th:text="${p.titre}">Titre</h3>
-                        <small class="text-muted">
-                            Déclaré le <span th:text="${#temporals.format(p.dateDeclaration, 'dd/MM/yyyy HH:mm')}">date</span>
-                        </small>
+                        <div class="small text-muted">
+                            <div>
+                                <i class="bi bi-calendar"></i>
+                                Déclarée le :
+                                <span th:text="${#temporals.format(p.dateDeclaration, 'dd/MM/yyyy HH:mm')}">date</span>
+                            </div>
+                            <div th:if="${p.dateDerniereModification != null}">
+                                <i class="bi bi-pencil-square"></i>
+                                Dernière modification le :
+                                <span th:text="${#temporals.format(p.dateDerniereModification, 'dd/MM/yyyy HH:mm')}">date</span>
+                            </div>
+                        </div>
                     </div>
                     <span th:replace="~{fragments/layout :: statutProgression(${p.statut})}"></span>
                 </div>
@@ -113,10 +144,14 @@
                     </div>
                 </th:block>
 
-                <th:block th:with="obs=${observationsParProgression.get(p.id)}">
+                <th:block th:with="obs=${observationsLieesParProgression.get(p.id)}">
                     <div th:unless="${#lists.isEmpty(obs)}">
-                        <div class="small fw-semibold">Observations de l'encadrant :</div>
+                        <div class="small fw-semibold">Observations directes et liées :</div>
                         <div class="observation" th:each="o : ${obs}">
+                            <small class="text-muted d-block" th:if="${o.livrable != null}"
+                                   th:text="|Livrable : ${o.livrable.titre}|">Livrable</small>
+                            <small class="text-muted d-block" th:if="${o.livrable == null and o.progression != null}"
+                                   th:text="|Progression : ${o.progression.titre}|">Progression</small>
                             <div class="texte-long" th:text="${o.contenu}">Contenu</div>
                             <div class="meta" th:text="${#temporals.format(o.dateCreation, 'dd/MM/yyyy HH:mm')}">date</div>
                         </div>
@@ -124,11 +159,11 @@
                 </th:block>
 
                 <div class="d-flex flex-wrap gap-2 mt-2" th:if="${p.statut.name() != 'VALIDEE'}">
-                    <a th:href="@{/etudiant/stages/{id}/progressions/{pid}/modifier(id=${stage.id}, pid=${p.id})}"
+                    <a th:if="${peutModifierProgression}" th:href="@{/etudiant/stages/{id}/progressions/{pid}/modifier(id=${stage.id}, pid=${p.id})}"
                        class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-pencil"></i> Modifier
                     </a>
-                    <a th:href="@{/etudiant/stages/{id}/livrables/nouveau(id=${stage.id}, progressionId=${p.id})}"
+                    <a th:if="${peutDeposerLivrable}" th:href="@{/etudiant/stages/{id}/livrables/nouveau(id=${stage.id}, progressionId=${p.id})}"
                        class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-upload"></i> Déposer un livrable pour cette étape
                     </a>
@@ -141,7 +176,7 @@
     <section id="livrables" class="card shadow-sm mb-4 section-suivi">
         <div class="card-header d-flex justify-content-between align-items-center">
             <span><i class="bi bi-file-earmark-arrow-up"></i> Mes livrables</span>
-            <a th:href="@{/etudiant/stages/{id}/livrables/nouveau(id=${stage.id})}" class="btn btn-sm btn-primary">
+            <a th:if="${peutDeposerLivrable}" th:href="@{/etudiant/stages/{id}/livrables/nouveau(id=${stage.id})}" class="btn btn-sm btn-primary">
                 <i class="bi bi-upload"></i> Déposer un livrable
             </a>
         </div>
@@ -169,13 +204,15 @@
                 <!-- Associer le livrable a une progression -->
                 <form th:action="@{/etudiant/stages/{id}/livrables/{lid}/associer(id=${stage.id}, lid=${l.id})}"
                       method="post" class="row g-2 align-items-center mt-2"
-                      th:unless="${#lists.isEmpty(progressions)}">
+                      th:if="${peutAssocierLivrable
+                             and (l.progression == null or l.progression.statut.name() != 'VALIDEE')
+                             and !#lists.isEmpty(progressions.?[statut.name() != 'VALIDEE'])}">
                     <div class="col-auto">
                         <label class="col-form-label col-form-label-sm"
                                th:for="'progression-' + ${l.id}">Associer à :</label>
                     </div>
                     <div class="col-sm-6 col-md-4">
-                        <select name="progressionId" th:id="'progression-' + ${l.id}" class="form-select form-select-sm">
+                        <select required name="progressionId" th:id="'progression-' + ${l.id}" class="form-select form-select-sm">
                             <option value="">-- Choisir une progression --</option>
                             <option th:each="p : ${progressions}" th:if="${p.statut.name() != 'VALIDEE'}"
                                     th:value="${p.id}" th:text="${p.titre}"
@@ -189,10 +226,14 @@
                     </div>
                 </form>
 
-                <th:block th:with="obs=${observationsParLivrable.get(l.id)}">
+                <th:block th:with="obs=${observationsLieesParLivrable.get(l.id)}">
                     <div th:unless="${#lists.isEmpty(obs)}" class="mt-2">
-                        <div class="small fw-semibold">Observations de l'encadrant :</div>
+                        <div class="small fw-semibold">Observations directes et liées :</div>
                         <div class="observation" th:each="o : ${obs}">
+                            <small class="text-muted d-block" th:if="${o.livrable != null}"
+                                   th:text="|Livrable : ${o.livrable.titre}|">Livrable</small>
+                            <small class="text-muted d-block" th:if="${o.livrable == null and o.progression != null}"
+                                   th:text="|Progression : ${o.progression.titre}|">Progression</small>
                             <div class="texte-long" th:text="${o.contenu}">Contenu</div>
                             <div class="meta" th:text="${#temporals.format(o.dateCreation, 'dd/MM/yyyy HH:mm')}">date</div>
                         </div>
@@ -217,6 +258,7 @@
             </div>
         </div>
     </section>
+    </th:block>
 </main>
 
 <footer th:replace="~{fragments/layout :: footer}"></footer>

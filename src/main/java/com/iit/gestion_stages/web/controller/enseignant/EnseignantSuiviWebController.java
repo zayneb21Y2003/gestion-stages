@@ -40,7 +40,75 @@ public class EnseignantSuiviWebController {
     private final IProgressionService progressionService;
     private final IObservationService observationService;
     private final SuiviStageVue suivi;
+    
+    @PostMapping("/refuser")
+    public String refuserEncadrement(
 
+            @PathVariable Long stageId,
+            RedirectAttributes redirect) {
+
+        try {
+
+            stageService.refuserEncadrement(stageId);
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "Vous avez refuse l'encadrement du stage.");
+
+            return "redirect:/enseignant/dashboard";
+
+        } catch (BusinessException e) {
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
+
+            return "redirect:/enseignant/stages/" + stageId;
+        }
+    }
+    @PostMapping("/accepter")
+    public String accepterEncadrement(
+
+            @PathVariable Long stageId,
+            RedirectAttributes redirect) {
+
+        try {
+
+            stageService.accepterEncadrement(stageId);
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "Vous avez accepte l'encadrement du stage.");
+
+        } catch (BusinessException e) {
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
+        }
+
+        return "redirect:/enseignant/stages/" + stageId;
+    }
+    @PostMapping("/valider")
+    public String validerStage(
+
+            @PathVariable Long stageId,
+            RedirectAttributes redirect) {
+
+        try {
+
+            stageService.validerStage(stageId);
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "Le stage a ete valide avec succes.");
+
+        } catch (BusinessException e) {
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
+        }
+
+        return "redirect:/enseignant/stages/" + stageId;
+    }
     public EnseignantSuiviWebController(
             IStageService stageService,
             IReunionService reunionService,
@@ -156,34 +224,31 @@ public class EnseignantSuiviWebController {
     // ------------------------------------------------------------
 
     @PostMapping("/progressions/{progressionId}/valider")
-    public String validerProgression(@PathVariable Long stageId,
-                                     @PathVariable Long progressionId,
-                                     RedirectAttributes redirect) {
+    public String validerProgression(
+
+            @PathVariable Long stageId,
+            @PathVariable Long progressionId,
+            RedirectAttributes redirect) {
 
         try {
+
+            // Verifier l'appartenance au stage
+            suivi.trouverProgression(stageId, progressionId);
+
             progressionService.valider(progressionId);
-            redirect.addFlashAttribute("succes", "L'étape a été validée.");
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "L'etape a ete validee.");
+
         } catch (BusinessException e) {
-            redirect.addFlashAttribute("erreur", e.getMessage());
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
         }
+
         return retourStage(stageId, "progressions");
     }
-
-    @PostMapping("/progressions/{progressionId}/corriger")
-    public String demanderCorrection(@PathVariable Long stageId,
-                                     @PathVariable Long progressionId,
-                                     RedirectAttributes redirect) {
-
-        try {
-            progressionService.demanderCorrection(progressionId);
-            redirect.addFlashAttribute("succes",
-                    "Une correction a été demandée à l'étudiant.");
-        } catch (BusinessException e) {
-            redirect.addFlashAttribute("erreur", e.getMessage());
-        }
-        return retourStage(stageId, "progressions");
-    }
-
     // ------------------------------------------------------------
     // Observations (generale, sur progression, sur livrable)
     // ------------------------------------------------------------
@@ -267,5 +332,33 @@ public class EnseignantSuiviWebController {
 
     private static String retourStage(Long stageId, String ancre) {
         return "redirect:/enseignant/stages/" + stageId + "#" + ancre;
+    }
+    
+    @PostMapping("/progressions/{progressionId}/corriger")
+    public String demanderCorrection(
+
+            @PathVariable Long stageId,
+            @PathVariable Long progressionId,
+            RedirectAttributes redirect) {
+
+        try {
+
+            // Verifier que la progression appartient au stage
+            suivi.trouverProgression(stageId, progressionId);
+
+            // Appeler le service metier
+            progressionService.demanderCorrection(progressionId);
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "Une correction a ete demandee a l'etudiant.");
+
+        } catch (BusinessException e) {
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
+        }
+
+        return retourStage(stageId, "progressions");
     }
 }

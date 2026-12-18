@@ -3,6 +3,7 @@ package com.iit.gestion_stages;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -345,7 +346,7 @@ class LivrableServiceTest {
                 resultat.getProgression().getId());
 
         assertEquals(
-                StatutProgression.A_CORRIGER,
+        		StatutProgression.EN_ATTENTE,
                 progression.getStatut());
     }
 
@@ -689,5 +690,103 @@ class LivrableServiceTest {
                     livrable.getId(),
                     progression.getId())
         );
+    }
+
+    // Recharger depuis MySQL pour verifier la persistance effective.
+    private Progression relireProgression(Long id) {
+        entityManager.flush();
+        entityManager.clear();
+        return progressionRepos.findById(id).orElseThrow();
+    }
+
+    @Test
+    void resoumettreProgressionLorsDepotAssocie() {
+        Long id = progression.getId();
+        Long stageId = stage.getId();
+        LocalDateTime ancienneDate = LocalDateTime.of(2020, 1, 1, 10, 0);
+        progression.setStatut(StatutProgression.A_CORRIGER);
+        progression.setDateDerniereModification(ancienneDate);
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+
+        Livrable resultat = livrableService.deposer(
+                stageId, id, creerDonneesLivrable());
+        assertNotNull(resultat.getId());
+        assertEquals(id, resultat.getProgression().getId());
+
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.EN_ATTENTE, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertNotNull(apres.getDateDerniereModification());
+        assertTrue(apres.getDateDerniereModification().isAfter(ancienneDate));
+    }
+
+    @Test
+    void resoumettreProgressionLorsAssociationExistante() {
+        Long id = progression.getId();
+        progression.setStatut(StatutProgression.A_CORRIGER);
+        progressionRepos.saveAndFlush(progression);
+
+        Long livrableId = livrableService.deposer(
+                stage.getId(), creerDonneesLivrable()).getId();
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+        assertNull(avant.getDateDerniereModification());
+        assertEquals(StatutProgression.A_CORRIGER, avant.getStatut());
+
+        Livrable resultat = livrableService.associerProgression(livrableId, id);
+        assertEquals(livrableId, resultat.getId());
+        assertEquals(id, resultat.getProgression().getId());
+
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.EN_ATTENTE, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertNotNull(apres.getDateDerniereModification());
+    }
+
+    @Test
+    void nePasResoumettreLorsAssociationIdentique() {
+        Long id = progression.getId();
+        Long livrableId = livrableService.deposer(
+                stage.getId(), id, creerDonneesLivrable()).getId();
+
+        Progression avant = relireProgression(id);
+        avant.setStatut(StatutProgression.A_CORRIGER);
+        avant.setDateDerniereModification(LocalDateTime.of(2020, 1, 1, 10, 0));
+        avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+        LocalDateTime modification = avant.getDateDerniereModification();
+        assertNotNull(modification);
+
+        livrableService.associerProgression(livrableId, id);
+
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.A_CORRIGER, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertEquals(modification, apres.getDateDerniereModification());
+    }
+
+    @Test
+    void conserverProgressionLorsDepotGeneral() {
+        Long id = progression.getId();
+        Long autreId = autreProgression.getId();
+        Long stageId = stage.getId();
+        LocalDateTime ancienneDate = LocalDateTime.of(2020, 1, 1, 10, 0);
+        progression.setStatut(StatutProgression.A_CORRIGER);
+        progression.setDateDerniereModification(ancienneDate);
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+
+        Livrable resultat = livrableService.deposer(stageId, creerDonneesLivrable());
+        assertNull(resultat.getProgression());
+
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.A_CORRIGER, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertEquals(ancienneDate, apres.getDateDerniereModification());
+
+        Progression autre = progressionRepos.findById(autreId).orElseThrow();
+        assertEquals(StatutProgression.EN_ATTENTE, autre.getStatut());
+        assertNull(autre.getDateDerniereModification());
     }
 }

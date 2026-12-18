@@ -20,11 +20,19 @@
             <span th:replace="~{fragments/layout :: statutStage(${stage.statut})}"></span>
         </h1>
         <div class="d-flex gap-2">
-            <a th:href="@{/admin/stages/{id}/modifier(id=${stage.id})}" class="btn btn-outline-primary">
+            <a th:if="${stage.statut.name() == 'PLANIFIE' or stage.statut.name() == 'EN_COURS'}"
+               th:href="@{/admin/stages/{id}/modifier(id=${stage.id})}" class="btn btn-outline-primary">
                 <i class="bi bi-pencil"></i> Modifier
             </a>
-            <form th:action="@{/admin/stages/{id}/supprimer(id=${stage.id})}" method="post"
-                  th:data-confirm="|Supprimer le stage « ${stage.sujet} » ?|" data-confirm-detail="Le stage et son suivi seront supprimés définitivement.">
+            <form th:if="${(stage.statut.name() == 'PLANIFIE' or stage.statut.name() == 'ANNULE')
+                      and #lists.isEmpty(reunions) and #lists.isEmpty(progressions)
+                      and #lists.isEmpty(livrables) and #lists.isEmpty(observationsGenerales)
+                      and stage.dateSoutenance == null
+                      and stage.statutSoutenance != null
+                      and stage.statutSoutenance.name() == 'NON_PLANIFIEE'}"
+                  th:action="@{/admin/stages/{id}/supprimer(id=${stage.id})}" method="post"
+                  th:data-confirm="|Supprimer le stage « ${stage.sujet} » ?|"
+                  data-confirm-detail="Le stage vide sera supprimé définitivement. L’étudiant et l’entreprise seront conservés.">
                 <button type="submit" class="btn btn-outline-danger">
                     <i class="bi bi-trash"></i> Supprimer
                 </button>
@@ -53,6 +61,8 @@
                             <span th:if="${stage.enseignant != null}"
                                   th:text="${stage.enseignant.prenom + ' ' + stage.enseignant.nom}">Encadrant</span>
                             <span th:if="${stage.enseignant == null}" class="text-muted">Non affecté</span>
+                            <span th:if="${stage.enseignant != null and stage.statut.name() == 'PLANIFIE'}"
+                                  class="badge statut statut-EN_ATTENTE">En attente de réponse</span>
                         </dd>
                         <dt class="col-sm-4">Période</dt>
                         <dd class="col-sm-8">
@@ -72,7 +82,8 @@
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-person-check"></i> Enseignant encadrant</div>
                 <div class="card-body">
                     <div th:if="${erreurAffectation}" class="alert alert-danger py-2" th:text="${erreurAffectation}"></div>
-                    <form th:action="@{/admin/stages/{id}/encadrant(id=${stage.id})}" th:object="${affectationForm}"
+                    <form th:if="${peutAffecterEncadrant}"
+                          th:action="@{/admin/stages/{id}/encadrant(id=${stage.id})}" th:object="${affectationForm}"
                           method="post" class="d-flex gap-2 align-items-start">
                         <div class="flex-grow-1">
                             <select th:field="*{enseignantId}" class="form-select" th:errorclass="is-invalid">
@@ -84,6 +95,10 @@
                         </div>
                         <button type="submit" class="btn btn-primary">Affecter</button>
                     </form>
+                    <p th:if="${!peutAffecterEncadrant and stage.statut.name() == 'PLANIFIE'}"
+                       class="text-muted mb-0">Une proposition est déjà en attente de la décision de l’enseignant.</p>
+                    <p th:if="${!peutAffecterEncadrant and stage.statut.name() != 'PLANIFIE'}"
+                       class="text-muted mb-0">L’affectation ne peut plus être modifiée.</p>
                 </div>
             </div>
 
@@ -91,8 +106,12 @@
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-flag"></i> Statut du stage</div>
                 <div class="card-body">
                     <div th:if="${erreurStatut}" class="alert alert-danger py-2" th:text="${erreurStatut}"></div>
-                    <form th:action="@{/admin/stages/{id}/statut(id=${stage.id})}" th:object="${statutForm}"
-                          method="post" class="d-flex gap-2 align-items-start">
+                    <form th:if="${peutAnnulerStage or peutInterrompreStage}"
+                          th:action="@{/admin/stages/{id}/statut(id=${stage.id})}" th:object="${statutForm}"
+                          method="post" class="d-flex gap-2 align-items-start"
+                          data-confirm="Confirmer le changement de statut ?"
+                          data-confirm-detail="Les données existantes du stage seront conservées."
+                          data-confirm-ok="Confirmer">
                         <div class="flex-grow-1">
                             <select th:field="*{statut}" class="form-select" th:errorclass="is-invalid">
                                 <option th:each="s : ${statuts}" th:value="${s}"
@@ -102,11 +121,89 @@
                         </div>
                         <button type="submit" class="btn btn-primary">Changer</button>
                     </form>
-                    <div class="form-text">
-                        Transitions possibles : Planifié &rarr; En cours ou Annulé ; En cours &rarr; Terminé ou Annulé.
+                    <div class="form-text" th:if="${peutAnnulerStage}">
+                        Un stage en attente peut être annulé par l’administrateur.
+                        Seul l’enseignant proposé peut accepter l’encadrement.
                     </div>
+                    <div class="form-text" th:if="${peutInterrompreStage}">
+                        Un stage en cours peut être interrompu. Seul son encadrant
+                        peut le valider.
+                    </div>
+                    <p class="text-muted mb-0" th:if="${!peutAnnulerStage and !peutInterrompreStage}">
+                        Aucune transition administrative disponible.
+                    </p>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Soutenance : gestion administrative uniquement après validation -->
+    <div class="card shadow-sm mt-4">
+        <div class="card-header fw-semibold">
+            <i class="bi bi-mortarboard"></i> Soutenance
+        </div>
+        <div class="card-body">
+            <dl class="row mb-3">
+                <dt class="col-sm-4">Statut de la soutenance</dt>
+                <dd class="col-sm-8">
+                    <span class="badge statut"
+                          th:classappend="'statut-' + ${stage.statutSoutenance}"
+                          th:text="${stage.statutSoutenance != null ? libellesSoutenance.get(stage.statutSoutenance.name()) : '-'}">
+                        Non planifiée
+                    </span>
+                </dd>
+                <dt class="col-sm-4">Date et heure</dt>
+                <dd class="col-sm-8"
+                    th:text="${stage.dateSoutenance != null ? #temporals.format(stage.dateSoutenance, 'dd/MM/yyyy HH:mm') : 'Non définie'}">
+                    Non définie
+                </dd>
+            </dl>
+
+            <p class="text-muted mb-0" th:if="${stage.statut.name() != 'TERMINE'}">
+                La soutenance pourra être programmée après la validation du stage par l’encadrant.
+            </p>
+
+            <div th:if="${erreurSoutenance}" class="alert alert-danger"
+                 th:text="${erreurSoutenance}"></div>
+
+            <form th:if="${peutProgrammerSoutenance}"
+                  th:action="@{/admin/stages/{id}/soutenance/programmer(id=${stage.id})}"
+                  th:object="${soutenanceForm}" method="post" class="mb-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-7">
+                        <label for="dateSoutenance" class="form-label">Date et heure de soutenance</label>
+                        <input id="dateSoutenance" type="datetime-local" th:field="*{dateSoutenance}"
+                               class="form-control" th:errorclass="is-invalid" required>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('dateSoutenance')}"
+                             th:errors="*{dateSoutenance}"></div>
+                    </div>
+                    <div class="col-md-auto">
+                        <button type="submit" class="btn btn-primary"
+                                th:text="${stage.statutSoutenance != null and stage.statutSoutenance.name() == 'PLANIFIEE' ? 'Reprogrammer' : 'Programmer'}">
+                            Programmer
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-2">
+                <form th:if="${peutAnnulerSoutenance}"
+                      th:action="@{/admin/stages/{id}/soutenance/annuler(id=${stage.id})}" method="post"
+                      data-confirm="Annuler la soutenance ?"
+                      data-confirm-detail="Le stage reste terminé. Une nouvelle date pourra être programmée."
+                      data-confirm-ok="Annuler la soutenance">
+                    <button type="submit" class="btn btn-outline-danger">Annuler la soutenance</button>
+                </form>
+                <form th:if="${peutConfirmerSoutenance}"
+                      th:action="@{/admin/stages/{id}/soutenance/confirmer(id=${stage.id})}" method="post"
+                      data-confirm="Confirmer la réalisation de la soutenance ?"
+                      data-confirm-detail="Une soutenance réalisée ne pourra plus être reprogrammée."
+                      data-confirm-ok="Confirmer">
+                    <button type="submit" class="btn btn-primary">Confirmer la réalisation</button>
+                </form>
+            </div>
+            <p th:if="${peutAnnulerSoutenance and !peutConfirmerSoutenance}"
+               class="form-text mb-0">La confirmation sera disponible à partir de la date prévue.</p>
         </div>
     </div>
 
@@ -135,12 +232,24 @@
                 </div>
                 <ul class="list-group list-group-flush">
                     <li class="list-group-item text-muted" th:if="${#lists.isEmpty(progressions)}">Aucune progression déclarée.</li>
-                    <li class="list-group-item d-flex justify-content-between align-items-center" th:each="p : ${progressions}">
-                        <span>
-                            <span th:text="${p.titre}">Titre</span>
-                            <small class="text-muted" th:text="${#temporals.format(p.dateDeclaration, 'dd/MM/yyyy')}">date</small>
-                        </span>
-                        <span th:replace="~{fragments/layout :: statutProgression(${p.statut})}"></span>
+                    <li class="list-group-item" th:each="p : ${progressions}">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <span>
+                                <span th:text="${p.titre}">Titre</span>
+                                <small class="text-muted" th:text="${#temporals.format(p.dateDeclaration, 'dd/MM/yyyy')}">date</small>
+                            </span>
+                            <span th:replace="~{fragments/layout :: statutProgression(${p.statut})}"></span>
+                        </div>
+                        <details class="mt-2" th:if="${!#lists.isEmpty(observationsLieesParProgression.get(p.id))}">
+                            <summary class="small">Observations liées
+                                (<span th:text="${#lists.size(observationsLieesParProgression.get(p.id))}">0</span>)
+                            </summary>
+                            <div class="observation mt-2" th:each="o : ${observationsLieesParProgression.get(p.id)}">
+                                <div class="meta" th:text="${o.livrable != null ? 'Livrable : ' + o.livrable.titre : 'Progression'}">Cible</div>
+                                <div class="texte-long" th:text="${o.contenu}">Observation</div>
+                                <div class="meta" th:text="${#temporals.format(o.dateCreation, 'dd/MM/yyyy HH:mm')}">Date</div>
+                            </div>
+                        </details>
                     </li>
                 </ul>
             </div>
@@ -158,6 +267,16 @@
                         <a th:if="${!#strings.isEmpty(l.lien)}" th:href="${l.lien}" target="_blank" rel="noopener noreferrer"
                            class="ms-1"><i class="bi bi-box-arrow-up-right"></i></a>
                         <small class="text-muted d-block" th:text="${#temporals.format(l.dateDepot, 'dd/MM/yyyy HH:mm')}">date</small>
+                        <details class="mt-2" th:if="${!#lists.isEmpty(observationsLieesParLivrable.get(l.id))}">
+                            <summary class="small">Observations liées
+                                (<span th:text="${#lists.size(observationsLieesParLivrable.get(l.id))}">0</span>)
+                            </summary>
+                            <div class="observation mt-2" th:each="o : ${observationsLieesParLivrable.get(l.id)}">
+                                <div class="meta" th:text="${o.livrable != null ? 'Livrable' : 'Progression associée'}">Cible</div>
+                                <div class="texte-long" th:text="${o.contenu}">Observation</div>
+                                <div class="meta" th:text="${#temporals.format(o.dateCreation, 'dd/MM/yyyy HH:mm')}">Date</div>
+                            </div>
+                        </details>
                     </li>
                 </ul>
             </div>

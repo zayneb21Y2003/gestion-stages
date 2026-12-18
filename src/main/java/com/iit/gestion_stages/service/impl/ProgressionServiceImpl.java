@@ -1,6 +1,7 @@
 package com.iit.gestion_stages.service.impl;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,11 +36,12 @@ public class ProgressionServiceImpl
     @Transactional(readOnly = true)
     public List<Progression> findByStage(Long stageId) {
 
-        stageService.findById(stageId);
+        Stage stage = stageService.findById(stageId);
+
+        acces.verifierConsultationSuivi(stage);
 
         return progressionRepos.findByStageId(stageId);
     }
-
     @Override
     public Progression declarer(
             Long stageId, Progression donnees) {
@@ -47,6 +49,8 @@ public class ProgressionServiceImpl
         Stage stage = stageService.findById(stageId);
 
         acces.verifierEtudiant(stage);
+
+        ReglesSuiviStage.verifierStageEnCours(stage);
 
         verifierDonnees(donnees);
 
@@ -69,7 +73,8 @@ public class ProgressionServiceImpl
         Progression progression = findById(id);
 
         acces.verifierEtudiant(progression.getStage());
-
+        ReglesSuiviStage.verifierStageEnCours(
+                progression.getStage());
         if (progression.getStatut()
                 == StatutProgression.VALIDEE) {
 
@@ -80,13 +85,31 @@ public class ProgressionServiceImpl
 
         verifierDonnees(donnees);
 
-        progression.setTitre(donnees.getTitre());
-        progression.setDescription(donnees.getDescription());
+     // Verifier si le travail a reellement change
+     boolean modification =
+             !Objects.equals(
+                     progression.getTitre(),
+                     donnees.getTitre())
 
-        progression.setStatut(
-                StatutProgression.EN_ATTENTE);
+             || !Objects.equals(
+                     progression.getDescription(),
+                     donnees.getDescription());
 
-        return progressionRepos.save(progression);
+     // Aucun changement
+     if (!modification) {
+         return progression;
+     }
+
+     // Appliquer les modifications
+     progression.setTitre(donnees.getTitre());
+
+     progression.setDescription(
+             donnees.getDescription());
+
+     // Actualiser la date et remettre en attente
+     progression.resoumettre();
+
+     return progressionRepos.save(progression);
     }
 
     @Override
@@ -95,6 +118,8 @@ public class ProgressionServiceImpl
         Progression progression = findById(id);
 
         acces.verifierEnseignant(progression.getStage());
+        ReglesSuiviStage.verifierStageEnCours(
+                progression.getStage());
 
         verifierEnAttente(progression);
 
@@ -110,7 +135,8 @@ public class ProgressionServiceImpl
         Progression progression = findById(id);
 
         acces.verifierEnseignant(progression.getStage());
-
+        ReglesSuiviStage.verifierStageEnCours(
+                progression.getStage());
         verifierEnAttente(progression);
 
         progression.setStatut(

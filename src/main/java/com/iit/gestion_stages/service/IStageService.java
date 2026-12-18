@@ -1,5 +1,6 @@
 package com.iit.gestion_stages.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -30,4 +31,23 @@ public interface IStageService {
     List<Stage> findByEnseignant(Long enseignantId);
 
     Map<String, Long> getStatistiques();
+    
+    Stage accepterEncadrement(Long stageId);
+
+    Stage refuserEncadrement(Long stageId);
+
+    Stage validerStage(Long stageId);
+
+    Stage interrompreStage(Long stageId);
+
+    Stage annulerStage(Long stageId);
+
+    Stage programmerSoutenance(
+            Long stageId, LocalDateTime dateSoutenance);
+
+    Stage annulerSoutenance(Long stageId);
+
+    Stage confirmerSoutenance(Long stageId);
+    
+    
 }

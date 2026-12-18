@@ -1,5 +1,8 @@
 package com.iit.gestion_stages.web.controller.admin;
+import java.util.List;
 
+import com.iit.gestion_stages.model.enums.StatutSoutenance;
+import com.iit.gestion_stages.web.form.SoutenanceForm;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -237,14 +240,35 @@ public class AdminStageWebController {
         }
 
         try {
-            stageService.changerStatut(id, form.getStatut());
+
+            switch (form.getStatut()) {
+
+                case ANNULE ->
+                    stageService.annulerStage(id);
+
+                case INTERROMPU ->
+                    stageService.interrompreStage(id);
+
+                default ->
+                    throw new BusinessException(
+                        "Cette transition est interdite "
+                        + "pour l'administrateur.");
+            }
+
         } catch (BusinessException e) {
-            model.addAttribute("erreurStatut", e.getMessage());
+
+            model.addAttribute(
+                    "erreurStatut", e.getMessage());
+
             remplirDetail(model, id);
+
             return VUE_DETAIL;
         }
 
-        redirect.addFlashAttribute("succes", "Le statut du stage a été mis à jour.");
+        redirect.addFlashAttribute(
+                "succes",
+                "Le statut du stage a ete mis a jour.");
+
         return "redirect:/admin/stages/" + id;
     }
 
@@ -264,19 +288,190 @@ public class AdminStageWebController {
 
         Stage stage = suivi.remplir(model, id);
 
-        model.addAttribute("enseignants", enseignantService.findAll());
-        model.addAttribute("statuts", StatutStage.values());
+        // Liste des enseignants
+        model.addAttribute(
+                "enseignants",
+                enseignantService.findAll());
 
+        // Transitions administratives autorisees
+        List<StatutStage> statutsAutorises =
+                switch (stage.getStatut()) {
+
+                    case PLANIFIE ->
+                        List.of(StatutStage.ANNULE);
+
+                    case EN_COURS ->
+                        List.of(StatutStage.INTERROMPU);
+
+                    default ->
+                        List.of();
+                };
+
+        model.addAttribute(
+                "statuts", statutsAutorises);
+
+        // Formulaire d'affectation
         if (!model.containsAttribute("affectationForm")) {
-            model.addAttribute("affectationForm", new AffectationForm(
+
+            model.addAttribute(
+                "affectationForm",
+
+                new AffectationForm(
                     stage.getEnseignant() != null
                         ? stage.getEnseignant().getId()
                         : null));
         }
 
+        // Formulaire de changement de statut
         if (!model.containsAttribute("statutForm")) {
-            model.addAttribute("statutForm",
-                    new StatutForm(stage.getStatut()));
+
+            model.addAttribute(
+                    "statutForm",
+                    new StatutForm());
         }
+
+        // Formulaire de soutenance
+        if (!model.containsAttribute("soutenanceForm")) {
+
+            model.addAttribute(
+                    "soutenanceForm",
+
+                    new SoutenanceForm(
+                            stage.getDateSoutenance()));
+        }
+
+        // Autoriser l'affectation d'un enseignant
+        model.addAttribute(
+                "peutAffecterEncadrant",
+
+                stage.getStatut() == StatutStage.PLANIFIE
+                && stage.getEnseignant() == null);
+
+        // Autoriser l'annulation du stage
+        model.addAttribute(
+                "peutAnnulerStage",
+
+                stage.getStatut() == StatutStage.PLANIFIE);
+
+        // Autoriser l'interruption
+        model.addAttribute(
+                "peutInterrompreStage",
+
+                stage.getStatut() == StatutStage.EN_COURS);
+
+        // Autoriser la programmation de soutenance
+        model.addAttribute(
+                "peutProgrammerSoutenance",
+
+                stage.getStatut() == StatutStage.TERMINE
+                && stage.getStatutSoutenance()
+                    != StatutSoutenance.REALISEE);
+
+        // Autoriser l'annulation de soutenance
+        model.addAttribute(
+                "peutAnnulerSoutenance",
+
+                stage.getStatut() == StatutStage.TERMINE
+                && stage.getStatutSoutenance()
+                    == StatutSoutenance.PLANIFIEE);
+
+        // Autoriser la confirmation de soutenance
+        model.addAttribute(
+                "peutConfirmerSoutenance",
+
+                stage.getStatut() == StatutStage.TERMINE
+                && stage.getStatutSoutenance()
+                    == StatutSoutenance.PLANIFIEE
+                && stage.getDateSoutenance() != null
+                && !stage.getDateSoutenance()
+                    .isAfter(java.time.LocalDateTime.now()));
+    }
+    
+    @PostMapping("/{id}/soutenance/programmer")
+    public String programmerSoutenance(
+
+            @PathVariable Long id,
+
+            @Valid @ModelAttribute("soutenanceForm")
+            SoutenanceForm form,
+
+            BindingResult result,
+            Model model,
+            RedirectAttributes redirect) {
+
+        // Validation du formulaire
+        if (result.hasErrors()) {
+
+            remplirDetail(model, id);
+
+            return VUE_DETAIL;
+        }
+
+        try {
+
+            stageService.programmerSoutenance(
+                    id,
+                    form.getDateSoutenance());
+
+        } catch (BusinessException e) {
+
+            model.addAttribute(
+                    "erreurSoutenance", e.getMessage());
+
+            remplirDetail(model, id);
+
+            return VUE_DETAIL;
+        }
+
+        redirect.addFlashAttribute(
+                "succes",
+                "La soutenance a ete programmee avec succes.");
+
+        return "redirect:/admin/stages/" + id;
+    }
+    @PostMapping("/{id}/soutenance/annuler")
+    public String annulerSoutenance(
+
+            @PathVariable Long id,
+            RedirectAttributes redirect) {
+
+        try {
+
+            stageService.annulerSoutenance(id);
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "La soutenance a ete annulee.");
+
+        } catch (BusinessException e) {
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
+        }
+
+        return "redirect:/admin/stages/" + id;
+    }
+    
+    @PostMapping("/{id}/soutenance/confirmer")
+    public String confirmerSoutenance(
+
+            @PathVariable Long id,
+            RedirectAttributes redirect) {
+
+        try {
+
+            stageService.confirmerSoutenance(id);
+
+            redirect.addFlashAttribute(
+                    "succes",
+                    "La soutenance a ete confirmee.");
+
+        } catch (BusinessException e) {
+
+            redirect.addFlashAttribute(
+                    "erreur", e.getMessage());
+        }
+
+        return "redirect:/admin/stages/" + id;
     }
 }

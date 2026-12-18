@@ -1,9 +1,11 @@
 package com.iit.gestion_stages.model;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.iit.gestion_stages.model.enums.StatutSoutenance;
 import com.iit.gestion_stages.model.enums.StatutStage;
 
 import jakarta.persistence.*;
@@ -12,6 +14,13 @@ import jakarta.persistence.*;
 @Table(name = "stage")
 public class Stage {
 
+	@Column(name = "date_soutenance")
+	private LocalDateTime dateSoutenance;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "statut_soutenance", nullable = false)
+	private StatutSoutenance statutSoutenance =
+	        StatutSoutenance.NON_PLANIFIEE;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,6 +34,7 @@ public class Stage {
     @Column(nullable = false)
     private LocalDate dateDebut;
 
+    
     @Column(nullable = false)
     private LocalDate dateFin;
 
@@ -175,5 +185,22 @@ public class Stage {
 
     public void setObservations(List<Observation> observations) {
         this.observations = observations;
+    }
+    
+    public LocalDateTime getDateSoutenance() {
+        return dateSoutenance;
+    }
+
+    public void setDateSoutenance(LocalDateTime dateSoutenance) {
+        this.dateSoutenance = dateSoutenance;
+    }
+
+    public StatutSoutenance getStatutSoutenance() {
+        return statutSoutenance;
+    }
+
+    public void setStatutSoutenance(
+            StatutSoutenance statutSoutenance) {
+        this.statutSoutenance = statutSoutenance;
     }
 }

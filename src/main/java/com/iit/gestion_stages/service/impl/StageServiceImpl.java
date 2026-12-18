@@ -1,6 +1,7 @@
 package com.iit.gestion_stages.service.impl;
 
 import java.time.LocalDate;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,14 +9,18 @@ import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.iit.gestion_stages.service.impl.*;
 import com.iit.gestion_stages.exception.*;
 import com.iit.gestion_stages.model.*;
 import com.iit.gestion_stages.model.enums.StatutStage;
 import com.iit.gestion_stages.repository.*;
 import com.iit.gestion_stages.security.ControleAcces;
 import com.iit.gestion_stages.service.IStageService;
+import java.time.LocalDateTime;
 
+import com.iit.gestion_stages.model.enums.StatutProgression;
+import com.iit.gestion_stages.model.enums.StatutSoutenance;
+import com.iit.gestion_stages.exception.BusinessException;
 @Service
 @Transactional
 public class StageServiceImpl implements IStageService {
@@ -103,7 +108,13 @@ public class StageServiceImpl implements IStageService {
         acces.verifierAdmin();
 
         Stage stage = findById(id);
+        if (stage.getStatut() == StatutStage.TERMINE
+                || stage.getStatut() == StatutStage.INTERROMPU
+                || stage.getStatut() == StatutStage.ANNULE) {
 
+            throw new BusinessException(
+                    "Ce stage ne peut plus etre modifie.");
+        }
         verifierDonnees(donnees);
 
         Entreprise entreprise = entrepriseRepos
@@ -128,15 +139,33 @@ public class StageServiceImpl implements IStageService {
 
         Stage stage = findById(id);
 
+        // Seuls les stages planifiés ou annulés
+        // peuvent être supprimés
+        if (stage.getStatut() != StatutStage.PLANIFIE
+                && stage.getStatut() != StatutStage.ANNULE) {
+
+            throw new BusinessException(
+                    "Ce stage ne peut pas etre supprime.");
+        }
+
+        // Vérifier les éléments de suivi
         if (!stage.getReunions().isEmpty()
                 || !stage.getProgressions().isEmpty()
                 || !stage.getLivrables().isEmpty()
                 || !stage.getObservations().isEmpty()) {
 
             throw new BusinessException(
-                "Ce stage contient des elements de suivi. "
-                + "Utilisez plutot le statut ANNULE "
-                + "si la transition est autorisee.");
+                    "Ce stage contient des elements de suivi.");
+        }
+
+        // Ne pas supprimer un stage ayant un historique
+        // de soutenance
+        if (stage.getDateSoutenance() != null
+                || stage.getStatutSoutenance()
+                   != StatutSoutenance.NON_PLANIFIEE) {
+
+            throw new BusinessException(
+                    "Ce stage possede une soutenance.");
         }
 
         stageRepos.delete(stage);
@@ -150,11 +179,25 @@ public class StageServiceImpl implements IStageService {
 
         Stage stage = findById(stageId);
 
+        if (stage.getStatut() != StatutStage.PLANIFIE) {
+
+            throw new BusinessException(
+                    "Seul un stage planifie peut recevoir "
+                    + "un encadrant.");
+        }
+
+        if (stage.getEnseignant() != null) {
+
+            throw new BusinessException(
+                    "Un enseignant est deja affecte. "
+                    + "En attente de sa decision.");
+        }
+
         Enseignant enseignant = enseignantRepos
                 .findById(enseignantId)
                 .orElseThrow(() ->
-                    new ResourceNotFoundException(
-                        "Enseignant introuvable."));
+                        new ResourceNotFoundException(
+                                "Enseignant introuvable."));
 
         stage.setEnseignant(enseignant);
 
@@ -167,42 +210,24 @@ public class StageServiceImpl implements IStageService {
 
         acces.verifierAdmin();
 
-        Stage stage = findById(id);
-
         if (nouveauStatut == null) {
             throw new BusinessException(
                     "Le statut est obligatoire.");
         }
 
-        StatutStage ancien = stage.getStatut();
+        return switch (nouveauStatut) {
 
-        if (ancien == nouveauStatut) {
-            return stage;
-        }
+            case ANNULE ->
+                    annulerStage(id);
 
-        boolean autorise = switch (ancien) {
+            case INTERROMPU ->
+                    interrompreStage(id);
 
-            case PLANIFIE ->
-                nouveauStatut == StatutStage.EN_COURS
-                || nouveauStatut == StatutStage.ANNULE;
-
-            case EN_COURS ->
-                nouveauStatut == StatutStage.TERMINE
-                || nouveauStatut == StatutStage.ANNULE;
-
-            case TERMINE, ANNULE -> false;
+            default ->
+                    throw new BusinessException(
+                            "Cette transition ne peut pas "
+                            + "etre effectuee par l'administrateur.");
         };
-
-        if (!autorise) {
-
-            throw new BusinessException(
-                "Transition de statut non autorisee : "
-                + ancien + " vers " + nouveauStatut);
-        }
-
-        stage.setStatut(nouveauStatut);
-
-        return stageRepos.save(stage);
     }
 
     @Override
@@ -291,5 +316,220 @@ public class StageServiceImpl implements IStageService {
                 "La date de fin doit etre posterieure "
                 + "ou egale a la date de debut.");
         }
+    }
+    
+    @Override
+    public Stage confirmerSoutenance(Long stageId) {
+
+        // 1. Seul l'administrateur peut confirmer la soutenance
+        acces.verifierAdmin();
+
+        Stage stage = findById(stageId);
+
+        // 2. Le stage doit être validé par l'enseignant
+        if (stage.getStatut() != StatutStage.TERMINE) {
+            throw new BusinessException(
+                    "Le stage doit etre termine.");
+        }
+
+        // 3. La soutenance doit être planifiée
+        if (stage.getStatutSoutenance()
+                != StatutSoutenance.PLANIFIEE) {
+            throw new BusinessException(
+                    "La soutenance doit etre planifiee.");
+        }
+
+        // 4. Vérifier la date de soutenance
+        if (stage.getDateSoutenance() == null) {
+            throw new BusinessException(
+                    "Aucune date de soutenance disponible.");
+        }
+
+        // 5. Interdire la confirmation avant la date prévue
+        if (stage.getDateSoutenance()
+                .isAfter(LocalDateTime.now())) {
+            throw new BusinessException(
+                    "La soutenance ne peut pas etre confirmee "
+                    + "avant la date prevue.");
+        }
+
+        // 6. Confirmer la réalisation
+        stage.setStatutSoutenance(
+                StatutSoutenance.REALISEE);
+
+        return stageRepos.save(stage);
+    }
+    @Override
+    public Stage accepterEncadrement(Long stageId) {
+
+        Stage stage = findById(stageId);
+
+        acces.verifierEnseignant(stage);
+
+        if (stage.getStatut() != StatutStage.PLANIFIE) {
+            throw new BusinessException(
+                    "Seul un stage planifie peut etre accepte.");
+        }
+
+        stage.setStatut(StatutStage.EN_COURS);
+
+        return stageRepos.save(stage);
+    }
+    @Override
+    public Stage refuserEncadrement(Long stageId) {
+
+        Stage stage = findById(stageId);
+
+        acces.verifierEnseignant(stage);
+
+        if (stage.getStatut() != StatutStage.PLANIFIE) {
+            throw new BusinessException(
+                    "Seul un stage planifie peut etre refuse.");
+        }
+
+        stage.setEnseignant(null);
+
+        return stageRepos.save(stage);
+    }
+    
+    @Override
+    public Stage validerStage(Long stageId) {
+
+        Stage stage = findById(stageId);
+
+        acces.verifierEnseignant(stage);
+
+        if (stage.getStatut() != StatutStage.EN_COURS) {
+            throw new BusinessException(
+                    "Seul un stage en cours peut etre valide.");
+        }
+
+        if (stage.getProgressions().isEmpty()) {
+            throw new BusinessException(
+                    "Le stage doit contenir au moins "
+                    + "une progression.");
+        }
+
+        for (Progression progression : stage.getProgressions()) {
+
+            if (progression.getStatut()
+                    != StatutProgression.VALIDEE) {
+
+                throw new BusinessException(
+                        "Toutes les progressions doivent "
+                        + "etre validees.");
+            }
+        }
+
+        stage.setStatut(StatutStage.TERMINE);
+
+        return stageRepos.save(stage);
+    }
+    
+    @Override
+    public Stage interrompreStage(Long stageId) {
+
+        acces.verifierAdmin();
+
+        Stage stage = findById(stageId);
+
+        if (stage.getStatut() != StatutStage.EN_COURS) {
+            throw new BusinessException(
+                    "Seul un stage en cours peut etre interrompu.");
+        }
+
+        stage.setStatut(StatutStage.INTERROMPU);
+
+        return stageRepos.save(stage);
+    }
+    
+    @Override
+    public Stage annulerStage(Long stageId) {
+
+        acces.verifierAdmin();
+
+        Stage stage = findById(stageId);
+
+        if (stage.getStatut() != StatutStage.PLANIFIE) {
+            throw new BusinessException(
+                    "Seul un stage planifie peut etre annule.");
+        }
+
+        stage.setStatut(StatutStage.ANNULE);
+
+        stage.setEnseignant(null);
+
+        return stageRepos.save(stage);
+    }
+    
+    @Override
+    public Stage programmerSoutenance(
+            Long stageId, LocalDateTime dateSoutenance) {
+
+        acces.verifierAdmin();
+
+        Stage stage = findById(stageId);
+
+        // Le stage doit être validé
+        if (stage.getStatut() != StatutStage.TERMINE) {
+            throw new BusinessException(
+                    "Le stage doit etre termine avant "
+                    + "de programmer une soutenance.");
+        }
+
+        // Une soutenance réalisée ne peut pas être reprogrammée
+        if (stage.getStatutSoutenance()
+                == StatutSoutenance.REALISEE) {
+
+            throw new BusinessException(
+                    "La soutenance est deja realisee.");
+        }
+
+        // La date est obligatoire
+        if (dateSoutenance == null) {
+            throw new BusinessException(
+                    "La date de soutenance est obligatoire.");
+        }
+
+        // La date doit être future
+        if (!dateSoutenance.isAfter(LocalDateTime.now())) {
+
+            throw new BusinessException(
+                    "La date de soutenance doit etre future.");
+        }
+
+        stage.setDateSoutenance(dateSoutenance);
+
+        stage.setStatutSoutenance(
+                StatutSoutenance.PLANIFIEE);
+
+        return stageRepos.save(stage);
+    }
+    
+    @Override
+    public Stage annulerSoutenance(Long stageId) {
+
+        acces.verifierAdmin();
+
+        Stage stage = findById(stageId);
+
+        if (stage.getStatut() != StatutStage.TERMINE) {
+
+            throw new BusinessException(
+                    "Le stage doit etre termine.");
+        }
+
+        if (stage.getStatutSoutenance()
+                != StatutSoutenance.PLANIFIEE) {
+
+            throw new BusinessException(
+                    "Seule une soutenance planifiee "
+                    + "peut etre annulee.");
+        }
+
+        stage.setStatutSoutenance(
+                StatutSoutenance.ANNULEE);
+
+        return stageRepos.save(stage);
     }
 }

@@ -191,7 +191,7 @@ public class ObservationServiceImpl implements IObservationService {
 
         Enseignant enseignant =
                 acces.verifierEnseignant(stage);
-
+        ReglesSuiviStage.verifierObservationAutorisee(stage);
         verifierContenu(contenu);
 
         Observation observation = new Observation(
@@ -215,7 +215,8 @@ public class ObservationServiceImpl implements IObservationService {
         Enseignant enseignant =
                 acces.verifierEnseignant(
                         livrable.getStage());
-
+        ReglesSuiviStage.verifierObservationAutorisee(
+                livrable.getStage());
         verifierContenu(contenu);
 
         Observation observation = new Observation(
@@ -239,7 +240,8 @@ public class ObservationServiceImpl implements IObservationService {
         Enseignant enseignant =
                 acces.verifierEnseignant(
                         progression.getStage());
-
+        ReglesSuiviStage.verifierObservationAutorisee(
+                progression.getStage());
         verifierContenu(contenu);
 
         // Aucun controle sur le statut de progression

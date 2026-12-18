@@ -34,7 +34,9 @@ public class ReunionServiceImpl
     @Transactional(readOnly = true)
     public List<Reunion> findByStage(Long stageId) {
 
-        stageService.findById(stageId);
+        Stage stage = stageService.findById(stageId);
+
+        acces.verifierConsultationSuivi(stage);
 
         return reunionRepos.findByStageId(stageId);
     }
@@ -45,7 +47,7 @@ public class ReunionServiceImpl
         Stage stage = stageService.findById(stageId);
 
         acces.verifierEnseignant(stage);
-
+        ReglesSuiviStage.verifierStageEnCours(stage);
         verifierDonnees(donnees);
 
         Reunion reunion = new Reunion(
@@ -65,7 +67,8 @@ public class ReunionServiceImpl
         Reunion reunion = findById(id);
 
         acces.verifierEnseignant(reunion.getStage());
-
+        ReglesSuiviStage.verifierStageEnCours(
+                reunion.getStage());
         verifierDonnees(donnees);
 
         reunion.setDateHeure(donnees.getDateHeure());
@@ -82,9 +85,11 @@ public class ReunionServiceImpl
 
         acces.verifierEnseignant(reunion.getStage());
 
+        ReglesSuiviStage.verifierStageEnCours(
+                reunion.getStage());
+
         reunionRepos.delete(reunion);
     }
-
     private Reunion findById(Long id) {
 
         return reunionRepos.findById(id)

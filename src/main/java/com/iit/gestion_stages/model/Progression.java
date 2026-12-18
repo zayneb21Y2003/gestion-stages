@@ -34,6 +34,9 @@ public class Progression {
     @JoinColumn(name = "stage_id", nullable = false)
     private Stage stage;
     
+    @Column(name = "date_derniere_modification")
+    private LocalDateTime dateDerniereModification;
+    
     @OneToMany(mappedBy = "progression")
     private List<Livrable> livrables = new ArrayList<>();
     
@@ -113,5 +116,23 @@ public class Progression {
 
     public void setStage(Stage stage) {
         this.stage = stage;
+    }
+    public LocalDateTime getDateDerniereModification() {
+        return dateDerniereModification;
+    }
+
+    public void setDateDerniereModification(
+            LocalDateTime dateDerniereModification) {
+
+        this.dateDerniereModification =
+                dateDerniereModification;
+    }
+    //cette méthode nous évite de répéter la même logique dans plusieurs services
+    public void resoumettre() {
+
+        this.dateDerniereModification =
+                LocalDateTime.now();
+
+        this.statut = StatutProgression.EN_ATTENTE;
     }
 }

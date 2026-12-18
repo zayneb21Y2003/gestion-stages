@@ -41,8 +41,9 @@ public class LivrableServiceImpl implements ILivrableService {
     @Transactional(readOnly = true)
     public List<Livrable> findByStage(Long stageId) {
 
-        stageService.findById(stageId);
+    	Stage stage = stageService.findById(stageId);
 
+    	acces.verifierConsultationSuivi(stage);
         return livrableRepos.findByStageId(stageId);
     }
 
@@ -59,7 +60,8 @@ public class LivrableServiceImpl implements ILivrableService {
 
         // 2. Verifier les droits de l'etudiant
         acces.verifierEtudiant(livrable.getStage());
-
+        ReglesSuiviStage.verifierStageEnCours(
+                livrable.getStage());
         // 3. Rechercher la progression
         Progression progression =
                 trouverProgression(progressionId);
@@ -110,8 +112,13 @@ public class LivrableServiceImpl implements ILivrableService {
 
         // 7. Associer le livrable a la progression
         livrable.setProgression(progression);
+    
+        // 8.Resoumettre la progression concernee
+        progression.resoumettre();
 
-        // 8. Enregistrer la modification
+        progressionRepos.save(progression);
+
+        // 9. Enregistrer la modification
         return livrableRepos.save(livrable);
     }
     @Override
@@ -122,7 +129,7 @@ public class LivrableServiceImpl implements ILivrableService {
         Progression progression =
                 trouverProgression(progressionId);
 
-        acces.verifierConsultationStage(
+        acces.verifierConsultationSuivi(
                 progression.getStage());
 
         return livrableRepos
@@ -136,7 +143,9 @@ public class LivrableServiceImpl implements ILivrableService {
     public List<Livrable> findGenerauxByStage(
             Long stageId) {
 
-        stageService.findById(stageId);
+    	Stage stage = stageService.findById(stageId);
+
+    	acces.verifierConsultationSuivi(stage);
 
         return livrableRepos
                 .findByStageIdAndProgressionIsNull(
@@ -163,6 +172,7 @@ public class LivrableServiceImpl implements ILivrableService {
         Stage stage = stageService.findById(stageId);
 
         acces.verifierEtudiant(stage);
+        ReglesSuiviStage.verifierStageEnCours(stage);
 
         verifierDonnees(donnees);
 
@@ -177,6 +187,7 @@ public class LivrableServiceImpl implements ILivrableService {
                     donnees.getDescription(),
                     donnees.getLien(),
                     stage
+                    
             );
 
         } else {
@@ -213,6 +224,11 @@ public class LivrableServiceImpl implements ILivrableService {
                     donnees.getLien(),
                     progression
             );
+            
+         // Actualiser la progression associee
+            progression.resoumettre();
+
+            progressionRepos.save(progression);
         }
 
         return livrableRepos.save(livrable);

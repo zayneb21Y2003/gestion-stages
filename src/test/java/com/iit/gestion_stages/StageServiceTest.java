@@ -230,6 +230,27 @@ class StageServiceTest {
                 .orElseThrow();
     }
 
+    // Preparation via le nouveau cycle de vie.
+    private Stage creerStageEnCours() {
+        connecter(admin.getEmail(), "ADMIN");
+        Stage stage = creerStageAvecEncadrant();
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        return stageService.accepterEncadrement(stage.getId());
+    }
+
+    private Stage creerStageTermine() {
+        Stage stage = creerStageEnCours();
+        Progression progression = new Progression(
+                "Conception UML", "Diagrammes termines", stage);
+        progression.setStatut(StatutProgression.VALIDEE);
+        progressionRepos.saveAndFlush(progression);
+
+        // Recharger la collection inverse depuis la base.
+        Long id = stage.getId();
+        entityManager.clear();
+        return stageService.validerStage(id);
+    }
+
     // TEST 1 : Creation par l'administrateur
 
     @Test
@@ -252,6 +273,9 @@ class StageServiceTest {
                 stage.getEntreprise().getId());
 
         assertNull(stage.getEnseignant());
+        assertNull(stage.getDateSoutenance());
+        assertEquals(StatutSoutenance.NON_PLANIFIEE,
+                stage.getStatutSoutenance());
 
         entityManager.flush();
         entityManager.clear();
@@ -281,29 +305,31 @@ class StageServiceTest {
         assertEquals(
                 enseignant.getId(),
                 resultat.getEnseignant().getId());
+        assertEquals(StatutStage.PLANIFIE, resultat.getStatut());
     }
 
     // TEST 3 : Changement de l'encadrant
 
     @Test
     void changerEncadrant() {
-
         Stage stage = creerStageAvecEncadrant();
+        Long id = stage.getId();
 
-        stageService.affecterEncadrant(
-                stage.getId(),
-                autreEnseignant.getId());
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        Stage refuse = stageService.refuserEncadrement(id);
+        assertEquals(StatutStage.PLANIFIE, refuse.getStatut());
+        assertNull(refuse.getEnseignant());
+
+        connecter(admin.getEmail(), "ADMIN");
+        stageService.affecterEncadrant(id, autreEnseignant.getId());
 
         entityManager.flush();
         entityManager.clear();
 
-        Stage resultat = stageRepos
-                .findById(stage.getId())
-                .orElseThrow();
-
-        assertEquals(
-                autreEnseignant.getId(),
+        Stage resultat = stageRepos.findById(id).orElseThrow();
+        assertEquals(autreEnseignant.getId(),
                 resultat.getEnseignant().getId());
+        assertEquals(StatutStage.PLANIFIE, resultat.getStatut());
     }
 
     // TEST 4 : Modification d'un stage
@@ -349,46 +375,28 @@ class StageServiceTest {
 
     @Test
     void demarrerStage() {
-
-        Stage stage = creerStageAvecEncadrant();
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.EN_COURS);
+        Stage stage = creerStageEnCours();
+        Long id = stage.getId();
 
         entityManager.flush();
         entityManager.clear();
 
-        assertEquals(
-                StatutStage.EN_COURS,
-                stageRepos.findById(stage.getId())
-                    .orElseThrow()
-                    .getStatut());
+        assertEquals(StatutStage.EN_COURS,
+                stageRepos.findById(id).orElseThrow().getStatut());
     }
 
     // TEST 6 : Terminer le stage
 
     @Test
     void terminerStage() {
-
-        Stage stage = creerStageAvecEncadrant();
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.EN_COURS);
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.TERMINE);
+        Stage stage = creerStageTermine();
+        Long id = stage.getId();
 
         entityManager.flush();
         entityManager.clear();
 
-        assertEquals(
-                StatutStage.TERMINE,
-                stageRepos.findById(stage.getId())
-                    .orElseThrow()
-                    .getStatut());
+        assertEquals(StatutStage.TERMINE,
+                stageRepos.findById(id).orElseThrow().getStatut());
     }
 
     // TEST 7 : Annuler un stage planifie
@@ -398,9 +406,7 @@ class StageServiceTest {
 
         Stage stage = creerStage();
 
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.ANNULE);
+        stageService.annulerStage(stage.getId());
 
         entityManager.flush();
 
@@ -411,28 +417,16 @@ class StageServiceTest {
                     .getStatut());
     }
 
-    // TEST 8 : Annuler un stage en cours
+    // TEST 8 : Interdire l’annulation d’un stage en cours
 
     @Test
-    void annulerStageEnCours() {
+    void refuserAnnulationStageEnCours() {
+        Stage stage = creerStageEnCours();
+        connecter(admin.getEmail(), "ADMIN");
 
-        Stage stage = creerStageAvecEncadrant();
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.EN_COURS);
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.ANNULE);
-
-        entityManager.flush();
-
-        assertEquals(
-                StatutStage.ANNULE,
-                stageRepos.findById(stage.getId())
-                    .orElseThrow()
-                    .getStatut());
+        assertThrows(BusinessException.class,
+                () -> stageService.annulerStage(stage.getId()));
+        assertEquals(StatutStage.EN_COURS, stage.getStatut());
     }
 
     // TEST 9 : Transition de statut interdite
@@ -456,24 +450,10 @@ class StageServiceTest {
 
     @Test
     void refuserReouvertureStageTermine() {
-
-        Stage stage = creerStageAvecEncadrant();
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.EN_COURS);
-
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.TERMINE);
-
-        assertThrows(
-            BusinessException.class,
-
-            () -> stageService.changerStatut(
-                    stage.getId(),
-                    StatutStage.EN_COURS)
-        );
+        Stage stage = creerStageTermine();
+        assertThrows(BusinessException.class,
+                () -> stageService.accepterEncadrement(stage.getId()));
+        assertEquals(StatutStage.TERMINE, stage.getStatut());
     }
 
     // TEST 11 : Suppression d'un stage vide
@@ -484,6 +464,9 @@ class StageServiceTest {
         Stage stage = creerStage();
 
         Long stageId = stage.getId();
+        assertNull(stage.getDateSoutenance());
+        assertEquals(StatutSoutenance.NON_PLANIFIEE,
+                stage.getStatutSoutenance());
 
         stageService.delete(stageId);
 
@@ -797,5 +780,209 @@ class StageServiceTest {
                     Long.MAX_VALUE,
                     entreprise.getId())
         );
+    }
+
+    // Tests complementaires du nouveau cycle de vie.
+
+    @Test
+    void refuserReaffectationAvantDecision() {
+        Stage stage = creerStageAvecEncadrant();
+        assertThrows(BusinessException.class,
+                () -> stageService.affecterEncadrant(
+                        stage.getId(), autreEnseignant.getId()));
+        assertEquals(enseignant.getId(), stage.getEnseignant().getId());
+    }
+
+    @Test
+    void refuserAcceptationAutreEnseignant() {
+        Stage stage = creerStageAvecEncadrant();
+        connecter(autreEnseignant.getEmail(), "ENSEIGNANT");
+        assertThrows(ForbiddenOperationException.class,
+                () -> stageService.accepterEncadrement(stage.getId()));
+    }
+
+    @Test
+    void refuserAcceptationAdministrateur() {
+        Stage stage = creerStageAvecEncadrant();
+        assertThrows(ForbiddenOperationException.class,
+                () -> stageService.accepterEncadrement(stage.getId()));
+    }
+
+    @Test
+    void refuserValidationSansProgression() {
+        Stage stage = creerStageEnCours();
+        assertThrows(BusinessException.class,
+                () -> stageService.validerStage(stage.getId()));
+    }
+
+    @Test
+    void refuserValidationProgressionEnAttente() {
+        verifierRefusValidation(StatutProgression.EN_ATTENTE);
+    }
+
+    @Test
+    void refuserValidationProgressionACorriger() {
+        verifierRefusValidation(StatutProgression.A_CORRIGER);
+    }
+
+    private void verifierRefusValidation(StatutProgression statut) {
+        Stage stage = creerStageEnCours();
+        Progression validee = new Progression(
+                "UML", "Diagrammes termines", stage);
+        validee.setStatut(StatutProgression.VALIDEE);
+        progressionRepos.save(validee);
+        Progression restante = new Progression(
+                "Implementation", "Travail restant", stage);
+        restante.setStatut(statut);
+        progressionRepos.saveAndFlush(restante);
+        Long id = stage.getId();
+        entityManager.clear();
+
+        assertThrows(BusinessException.class,
+                () -> stageService.validerStage(id));
+    }
+
+    @Test
+    void refuserValidationAdministrateur() {
+        Stage stage = creerStageEnCours();
+        connecter(admin.getEmail(), "ADMIN");
+        assertThrows(ForbiddenOperationException.class,
+                () -> stageService.validerStage(stage.getId()));
+    }
+
+    @Test
+    void interrompreStageEnCours() {
+        Stage stage = creerStageEnCours();
+        Long id = stage.getId();
+        Progression progression = new Progression(
+                "Conception UML", "Travail en cours", stage);
+        progressionRepos.saveAndFlush(progression);
+        Long progressionId = progression.getId();
+
+        connecter(admin.getEmail(), "ADMIN");
+        stageService.interrompreStage(id);
+        entityManager.flush();
+        entityManager.clear();
+
+        Stage resultat = stageRepos.findById(id).orElseThrow();
+        assertEquals(StatutStage.INTERROMPU, resultat.getStatut());
+        assertEquals(enseignant.getId(), resultat.getEnseignant().getId());
+        assertEquals(etudiant.getId(), resultat.getEtudiant().getId());
+        assertTrue(progressionRepos.existsById(progressionId));
+    }
+
+    @Test
+    void refuserInterruptionStageTermine() {
+        Stage stage = creerStageTermine();
+        connecter(admin.getEmail(), "ADMIN");
+        assertThrows(BusinessException.class,
+                () -> stageService.interrompreStage(stage.getId()));
+    }
+
+    @Test
+    void refuserInterruptionParEnseignant() {
+        Stage stage = creerStageEnCours();
+        assertThrows(ForbiddenOperationException.class,
+                () -> stageService.interrompreStage(stage.getId()));
+    }
+
+    @Test
+    void refuserSuppressionStageInterrompu() {
+        Stage stage = creerStageEnCours();
+        connecter(admin.getEmail(), "ADMIN");
+        stageService.interrompreStage(stage.getId());
+        assertThrows(BusinessException.class,
+                () -> stageService.delete(stage.getId()));
+    }
+
+    @Test
+    void programmerSoutenanceStageTermine() {
+        Stage stage = creerStageTermine();
+        connecter(admin.getEmail(), "ADMIN");
+        LocalDateTime date = LocalDateTime.now().plusDays(7).withNano(0);
+        Long id = stage.getId();
+        stageService.programmerSoutenance(id, date);
+        entityManager.flush();
+        entityManager.clear();
+
+        Stage resultat = stageRepos.findById(id).orElseThrow();
+        assertEquals(StatutStage.TERMINE, resultat.getStatut());
+        assertEquals(StatutSoutenance.PLANIFIEE,
+                resultat.getStatutSoutenance());
+        assertEquals(date, resultat.getDateSoutenance());
+    }
+
+    @Test
+    void refuserSoutenanceStageNonTermine() {
+        Stage stage = creerStageEnCours();
+        connecter(admin.getEmail(), "ADMIN");
+        assertThrows(BusinessException.class,
+                () -> stageService.programmerSoutenance(
+                        stage.getId(), LocalDateTime.now().plusDays(7)));
+    }
+
+    @Test
+    void refuserSoutenanceDatePassee() {
+        Stage stage = creerStageTermine();
+        connecter(admin.getEmail(), "ADMIN");
+        assertThrows(BusinessException.class,
+                () -> stageService.programmerSoutenance(
+                        stage.getId(), LocalDateTime.now().minusDays(1)));
+    }
+
+    @Test
+    void refuserProgrammationParEnseignant() {
+        Stage stage = creerStageTermine();
+        assertThrows(ForbiddenOperationException.class,
+                () -> stageService.programmerSoutenance(
+                        stage.getId(), LocalDateTime.now().plusDays(7)));
+    }
+
+    @Test
+    void annulerEtReprogrammerSoutenance() {
+        Stage stage = creerStageTermine();
+        connecter(admin.getEmail(), "ADMIN");
+        LocalDateTime premiereDate = LocalDateTime.now().plusDays(7).withNano(0);
+        LocalDateTime nouvelleDate = premiereDate.plusDays(2);
+        stageService.programmerSoutenance(stage.getId(), premiereDate);
+        Stage annule = stageService.annulerSoutenance(stage.getId());
+        assertEquals(StatutSoutenance.ANNULEE, annule.getStatutSoutenance());
+        assertEquals(premiereDate, annule.getDateSoutenance());
+
+        Stage reprogramme = stageService.programmerSoutenance(
+                stage.getId(), nouvelleDate);
+        assertEquals(StatutSoutenance.PLANIFIEE, reprogramme.getStatutSoutenance());
+        assertEquals(nouvelleDate, reprogramme.getDateSoutenance());
+    }
+
+    @Test
+    void refuserConfirmationSoutenanceFuture() {
+        Stage stage = creerStageTermine();
+        connecter(admin.getEmail(), "ADMIN");
+        stageService.programmerSoutenance(
+                stage.getId(), LocalDateTime.now().plusDays(7));
+        assertThrows(BusinessException.class,
+                () -> stageService.confirmerSoutenance(stage.getId()));
+    }
+
+    @Test
+    void confirmerSoutenanceRealisee() {
+        Stage stage = creerStageTermine();
+        connecter(admin.getEmail(), "ADMIN");
+
+        // Fixture : simuler une soutenance planifiee dans le passe,
+        // sans attendre la date ni contourner les regles du service en production.
+        stage.setDateSoutenance(LocalDateTime.now().minusDays(1).withNano(0));
+        stage.setStatutSoutenance(StatutSoutenance.PLANIFIEE);
+        stageRepos.saveAndFlush(stage);
+
+        Long id = stage.getId();
+        stageService.confirmerSoutenance(id);
+        entityManager.flush();
+        entityManager.clear();
+
+        Stage resultat = stageRepos.findById(id).orElseThrow();
+        assertEquals(StatutSoutenance.REALISEE, resultat.getStatutSoutenance());
+        assertEquals(StatutStage.TERMINE, resultat.getStatut());
     }
 }

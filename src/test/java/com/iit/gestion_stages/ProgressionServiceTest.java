@@ -3,6 +3,7 @@ package com.iit.gestion_stages;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -529,5 +530,131 @@ class ProgressionServiceTest {
             () -> progressionService.findByStage(
                     stage.getId())
         );
+    }
+
+    // Recharger depuis MySQL pour verifier la persistance effective.
+    private Progression relireProgression(Long id) {
+        entityManager.flush();
+        entityManager.clear();
+        return progressionRepos.findById(id).orElseThrow();
+    }
+
+    @Test
+    void actualiserDateLorsModificationTitre() {
+        Long id = declarerProgression().getId();
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+        assertNull(avant.getDateDerniereModification());
+
+        Progression donnees = creerDonneesProgression();
+        donnees.setTitre("Conception UML revisee");
+        progressionService.modifier(id, donnees);
+
+        Progression apres = relireProgression(id);
+        assertEquals("Conception UML revisee", apres.getTitre());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertNotNull(apres.getDateDerniereModification());
+        assertEquals(StatutProgression.EN_ATTENTE, apres.getStatut());
+    }
+
+    @Test
+    void resoumettreApresModificationDescription() {
+        Long id = declarerProgression().getId();
+        LocalDateTime ancienneDate = LocalDateTime.of(2020, 1, 1, 10, 0);
+        Progression avant = relireProgression(id);
+        avant.setDateDerniereModification(ancienneDate);
+        LocalDateTime declaration = avant.getDateDeclaration();
+
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        progressionService.demanderCorrection(id);
+        connecter(etudiant.getEmail(), "ETUDIANT");
+
+        Progression donnees = creerDonneesProgression();
+        donnees.setDescription("Description revisee apres correction.");
+        progressionService.modifier(id, donnees);
+
+        Progression apres = relireProgression(id);
+        assertEquals("Description revisee apres correction.", apres.getDescription());
+        assertEquals(StatutProgression.EN_ATTENTE, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertNotNull(apres.getDateDerniereModification());
+        assertTrue(apres.getDateDerniereModification().isAfter(ancienneDate));
+
+        // L'enseignant peut evaluer une nouvelle fois.
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        progressionService.demanderCorrection(id);
+        assertEquals(StatutProgression.A_CORRIGER, relireProgression(id).getStatut());
+    }
+
+    @Test
+    void conserverDateLorsDemandeCorrection() {
+        Long id = declarerProgression().getId();
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        progressionService.demanderCorrection(id);
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.A_CORRIGER, apres.getStatut());
+        assertNull(apres.getDateDerniereModification());
+        assertEquals(declaration, apres.getDateDeclaration());
+
+        connecter(etudiant.getEmail(), "ETUDIANT");
+        Progression donnees = creerDonneesProgression();
+        donnees.setTitre("Titre corrige");
+        progressionService.modifier(id, donnees);
+        LocalDateTime modification = relireProgression(id).getDateDerniereModification();
+        assertNotNull(modification);
+
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        progressionService.demanderCorrection(id);
+        apres = relireProgression(id);
+        assertEquals(StatutProgression.A_CORRIGER, apres.getStatut());
+        assertEquals(modification, apres.getDateDerniereModification());
+        assertEquals(declaration, apres.getDateDeclaration());
+    }
+
+    @Test
+    void conserverDateLorsValidation() {
+        Long id = declarerProgression().getId();
+        Progression donnees = creerDonneesProgression();
+        donnees.setTitre("Titre final");
+        progressionService.modifier(id, donnees);
+
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+        LocalDateTime modification = avant.getDateDerniereModification();
+        assertNotNull(modification);
+
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        progressionService.valider(id);
+
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.VALIDEE, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertEquals(modification, apres.getDateDerniereModification());
+    }
+
+    @Test
+    void nePasResoumettreSansModificationReelle() {
+        Long id = declarerProgression().getId();
+        Progression donnees = creerDonneesProgression();
+        donnees.setTitre("Titre deja modifie");
+        progressionService.modifier(id, donnees);
+
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        progressionService.demanderCorrection(id);
+        Progression avant = relireProgression(id);
+        LocalDateTime declaration = avant.getDateDeclaration();
+        LocalDateTime modification = avant.getDateDerniereModification();
+        assertNotNull(modification);
+
+        connecter(etudiant.getEmail(), "ETUDIANT");
+        progressionService.modifier(id, donnees);
+
+        Progression apres = relireProgression(id);
+        assertEquals(StatutProgression.A_CORRIGER, apres.getStatut());
+        assertEquals(declaration, apres.getDateDeclaration());
+        assertEquals(modification, apres.getDateDerniereModification());
     }
 }

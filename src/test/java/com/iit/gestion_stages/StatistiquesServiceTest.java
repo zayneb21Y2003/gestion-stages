@@ -37,6 +37,7 @@ class StatistiquesServiceTest {
 	private static final String EN_COURS = "EN_COURS";
 	private static final String TERMINES = "TERMINE";
 	private static final String ANNULES = "ANNULE";
+	private static final String INTERROMPUS = "INTERROMPU";
 
     @Autowired
     private IStageService stageService;
@@ -160,7 +161,9 @@ class StatistiquesServiceTest {
                 entreprise
         );
 
-        stage.setEnseignant(enseignant);
+        if (statut != StatutStage.ANNULE) {
+            stage.setEnseignant(enseignant);
+        }
 
         stage.setStatut(statut);
 
@@ -200,6 +203,7 @@ class StatistiquesServiceTest {
         assertTrue(statistiques.containsKey(TERMINES));
 
         assertTrue(statistiques.containsKey(ANNULES));
+        assertTrue(statistiques.containsKey(INTERROMPUS));
     }
 
     // TEST 2 : Nombre total de stages
@@ -315,6 +319,7 @@ class StatistiquesServiceTest {
         creerStage(StatutStage.TERMINE);
 
         creerStage(StatutStage.ANNULE);
+        creerStage(StatutStage.INTERROMPU);
 
         Map<String, Long> statistiques =
                 stageService.getStatistiques();
@@ -325,7 +330,8 @@ class StatistiquesServiceTest {
                 valeur(statistiques, PLANIFIES)
                 + valeur(statistiques, EN_COURS)
                 + valeur(statistiques, TERMINES)
-                + valeur(statistiques, ANNULES);
+                + valeur(statistiques, ANNULES)
+                + valeur(statistiques, INTERROMPUS);
 
         assertEquals(total, somme);
 
@@ -352,6 +358,9 @@ class StatistiquesServiceTest {
                 stageRepos.countByStatut(
                     StatutStage.ANNULE),
                 valeur(statistiques, ANNULES));
+
+        assertEquals(stageRepos.countByStatut(StatutStage.INTERROMPU),
+                valeur(statistiques, INTERROMPUS));
     }
 
     // TEST 8 : Actualisation apres changement de statut
@@ -373,9 +382,9 @@ class StatistiquesServiceTest {
         long enCoursAvant =
                 valeur(avant, EN_COURS);
 
-        stageService.changerStatut(
-                stage.getId(),
-                StatutStage.EN_COURS);
+        connecter(enseignant.getEmail(), "ENSEIGNANT");
+        stageService.accepterEncadrement(stage.getId());
+        connecter(admin.getEmail(), "ADMIN");
 
         entityManager.flush();
 
@@ -457,5 +466,27 @@ class StatistiquesServiceTest {
         assertEquals(
                 entrepriseRepos.count(),
                 valeur(statistiques, "TOTAL_ENTREPRISES"));
+    }
+
+    @Test
+    void verifierStagesInterrompus() {
+        long avant = stageRepos.countByStatut(StatutStage.INTERROMPU);
+        creerStage(StatutStage.INTERROMPU);
+        creerStage(StatutStage.INTERROMPU);
+        assertEquals(avant + 2,
+                valeur(stageService.getStatistiques(), INTERROMPUS));
+    }
+
+    @Test
+    void actualiserStatistiquesApresInterruption() {
+        Stage stage = creerStage(StatutStage.EN_COURS);
+        Map<String, Long> avant = stageService.getStatistiques();
+        stageService.interrompreStage(stage.getId());
+        entityManager.flush();
+        Map<String, Long> apres = stageService.getStatistiques();
+        assertEquals(valeur(avant, TOTAL), valeur(apres, TOTAL));
+        assertEquals(valeur(avant, EN_COURS) - 1, valeur(apres, EN_COURS));
+        assertEquals(valeur(avant, INTERROMPUS) + 1,
+                valeur(apres, INTERROMPUS));
     }
 }
