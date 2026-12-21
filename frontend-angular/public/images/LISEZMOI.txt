@@ -1,0 +1,4 @@
+Photos facultatives de la page de connexion.
+Déposez ici admin.jpg, enseignant.jpg et etudiant.jpg (format paysage, environ 480 x 340).
+Utilisez uniquement des photos libres de droits (par ex. Unsplash ou Pexels, licence gratuite)
+ou vos propres photos. Si un fichier est absent, l'illustration dessinée est affichée.

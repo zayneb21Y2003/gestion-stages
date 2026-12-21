@@ -1,0 +1,178 @@
+/* =========================================================
+   Thème « cahier de suivi » : papier Seyès, encre, surligneurs
+   ========================================================= */
+
+:root {
+  --violet: #5b3fd1;
+  --violet-fonce: #2a1e6e;
+  --anis: #c5e38a;
+  --anis-fonce: #7cb342;
+  --encre: #2a1e6e;
+  --encre-douce: #5b3fd1;
+  --papier: #f6f5fc;
+  --blanc: #ffffff;
+  --ligne: #b9c8e6;
+  --marge: #d6455d;
+  --graphite: #4a5268;
+  --bord: #e4e1f3;
+  --fluo-jaune: #ffe36e;
+  --fluo-vert: #9be3a8;
+  --fluo-rose: #ffb3c7;
+  --fluo-bleu: #a9d4ff;
+  --titre: 'Bricolage Grotesque', 'Segoe UI', sans-serif;
+  --texte: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --main: 'Caveat', 'Segoe Print', cursive;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--papier); color: var(--encre);
+  font-family: var(--texte); font-size: 16px; line-height: 1.5;
+}
+h1, h2, h3 { font-family: var(--titre); font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+h1 { font-size: 2rem; line-height: 1.15; }
+h2 { font-size: 1.2rem; margin-bottom: 14px; }
+a { color: var(--encre-douce); text-underline-offset: 3px; }
+a:hover { color: var(--marge); }
+:focus-visible { outline: 3px solid var(--fluo-bleu); outline-offset: 2px; }
+
+/* ---------- Structure de l'application ---------- */
+.app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+.cote {
+  background: var(--encre); color: #fff; padding: 28px 20px;
+  display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100vh;
+}
+.marque { display: flex; gap: 12px; align-items: center; }
+.marque svg { flex: none; }
+.marque strong { font-family: var(--titre); font-size: 1.15rem; display: block; line-height: 1.1; }
+.marque span { font-size: .8rem; opacity: .65; }
+.cote nav { display: flex; flex-direction: column; gap: 4px; }
+.cote nav a {
+  color: #fff; text-decoration: none; padding: 9px 12px; border-radius: 6px; opacity: .78;
+  border-left: 3px solid transparent;
+}
+.cote nav a:hover { opacity: 1; background: rgba(255,255,255,.06); color: #fff; }
+.cote nav a.actif { opacity: 1; background: rgba(255,255,255,.12); border-left-color: var(--anis); }
+.moi { margin-top: auto; border-top: 1px solid rgba(255,255,255,.15); padding-top: 18px; font-size: .9rem; }
+.moi b { display: block; font-weight: 600; }
+.moi small { opacity: .65; display: block; margin-bottom: 12px; }
+.moi button { width: 100%; background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff; }
+.moi button:hover { background: rgba(255,255,255,.1); }
+
+main { padding: 40px 48px 80px; max-width: 1180px; width: 100%; }
+.entete-page { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+.entete-page p { margin: 6px 0 0; color: var(--graphite); }
+.retour { display: inline-block; margin-bottom: 14px; font-size: .9rem; text-decoration: none; }
+
+/* ---------- Blocs ---------- */
+.carte {
+  background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px;
+  padding: 22px 24px; margin-bottom: 20px;
+}
+.carte.marge { border-left: 4px solid var(--violet); }
+
+/* Registre de chiffres (statistiques) : une ligne de cahier, colonnes séparées */
+.registre {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  background: var(--blanc); border: 1px solid var(--bord); border-radius: 14px; margin-bottom: 20px; overflow: hidden;
+}
+.registre div { padding: 16px 18px; border-right: 1px solid var(--bord); }
+.registre div:last-child { border-right: 0; }
+.registre b { display: block; font-family: var(--titre); font-size: 2rem; line-height: 1; color: var(--violet); }
+.registre span { font-size: .85rem; color: var(--graphite); }
+
+/* ---------- Tableaux ---------- */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--bord); vertical-align: top; font-size: .95rem; }
+th { font-weight: 600; color: var(--graphite); font-size: .85rem; background: #faf9fe; }
+tr:last-child td { border-bottom: 0; }
+td a { font-weight: 600; }
+
+/* ---------- Boutons ---------- */
+button {
+  font: inherit; font-weight: 600; border: 1px solid var(--violet); border-radius: 8px;
+  padding: 8px 16px; background: var(--violet); color: #fff; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+button:hover { background: var(--violet-fonce); border-color: var(--violet-fonce); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.secondaire { background: #fff; color: var(--encre); border-color: var(--bord); }
+button.secondaire:hover { border-color: var(--encre); background: #fff; }
+button.danger { background: #fff; color: var(--marge); border-color: var(--marge); }
+button.danger:hover { background: var(--marge); color: #fff; }
+button.succes { background: var(--anis-fonce); border-color: var(--anis-fonce); }
+button.succes:hover { background: #5f8f2f; border-color: #5f8f2f; }
+button.petit { padding: 4px 10px; font-size: .85rem; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ---------- Formulaires ---------- */
+form.formulaire { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 16px; align-items: end; }
+label { display: flex; flex-direction: column; gap: 5px; font-size: .9rem; font-weight: 600; color: var(--graphite); }
+input, select, textarea {
+  font: inherit; font-weight: 400; padding: 9px 11px; border: 1px solid var(--bord); border-radius: 8px;
+  background: #fff; color: var(--encre);
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px rgba(91,63,209,.18); }
+textarea { min-height: 84px; resize: vertical; }
+.pleine { grid-column: 1 / -1; }
+
+/* ---------- Statuts = coups de surligneur ---------- */
+.badge {
+  display: inline-block; font-size: .82rem; font-weight: 600; padding: 1px 8px; color: var(--encre);
+  background: linear-gradient(100deg, transparent 0 2%, #e6e9f0 3% 96%, transparent 97%);
+  border-radius: 2px 6px 3px 5px; white-space: nowrap;
+}
+.badge.PLANIFIE, .badge.EN_ATTENTE, .badge.PLANIFIEE {
+  background: linear-gradient(100deg, transparent 0 2%, var(--fluo-jaune) 3% 96%, transparent 97%); }
+.badge.EN_COURS, .badge.VALIDEE, .badge.REALISEE {
+  background: linear-gradient(100deg, transparent 0 2%, var(--fluo-vert) 3% 96%, transparent 97%); }
+.badge.A_CORRIGER, .badge.ANNULE, .badge.INTERROMPU, .badge.ANNULEE {
+  background: linear-gradient(100deg, transparent 0 2%, var(--fluo-rose) 3% 96%, transparent 97%); }
+.badge.TERMINE {
+  background: linear-gradient(100deg, transparent 0 2%, var(--fluo-bleu) 3% 96%, transparent 97%); }
+
+/* ---------- Annotations de l'encadrant (stylo rouge) ---------- */
+.annotation {
+  font-family: var(--main); font-size: 1.35rem; line-height: 1.2; color: var(--violet);
+  margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--anis-fonce); background: #f7f5ff; border-radius: 0 10px 10px 0;
+}
+.annotation small { font-family: var(--texte); font-size: .78rem; color: var(--graphite); display: block; margin-top: 2px; }
+
+/* ---------- Messages ---------- */
+.alerte { padding: 11px 16px; border-radius: 6px; margin-bottom: 18px; border: 1px solid; }
+.alerte.erreur { background: #fff4f6; border-color: #f3b9c4; color: #a3263b; }
+.alerte.ok { background: #f0fbf3; border-color: #b6e5c2; color: #17633a; }
+.discret { color: var(--graphite); font-size: .9rem; }
+.liste-vide { color: var(--graphite); font-family: var(--main); font-size: 1.3rem; margin: 4px 0; }
+
+.onglets { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 1px solid var(--bord); }
+.onglets button {
+  background: transparent; color: var(--graphite); border: 0; border-bottom: 3px solid transparent;
+  border-radius: 0; padding: 10px 18px;
+}
+.onglets button:hover { background: transparent; color: var(--encre); }
+.onglets button.actif { color: var(--encre); border-bottom-color: var(--violet); }
+
+/* Élément d'une liste de progressions */
+.entree { border-top: 1px solid var(--bord); padding: 16px 0; }
+.entree:first-of-type { border-top: 0; padding-top: 4px; }
+.entree p { margin: 6px 0; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .cote { position: static; height: auto; padding: 16px; gap: 14px; }
+  .cote nav { flex-direction: row; flex-wrap: wrap; }
+  .moi { margin-top: 0; }
+  main { padding: 24px 16px 60px; }
+  h1 { font-size: 1.6rem; }
+  table { display: block; overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Deux blocs côte à côte (formulaires de l'étudiant) */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.duo .carte { margin-bottom: 20px; }
+.duo form.formulaire { grid-template-columns: 1fr; }
+@media (max-width: 1000px) { .duo { grid-template-columns: 1fr; } }
