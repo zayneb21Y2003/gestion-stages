@@ -16,6 +16,8 @@ export type Mode = 'admin' | 'enseignant' | 'etudiant';
   template: `
     @let s = suivi();
     @let actif = s.stage.statut === 'EN_COURS';
+    <!-- Observations : EN_COURS ou TERMINE (ReglesSuiviStage.verifierObservationAutorisee) -->
+    @let observationsAutorisees = s.stage.statut === 'EN_COURS' || s.stage.statut === 'TERMINE';
 
     <!-- ============ Réunions ============ -->
     <section class="carte">
@@ -65,15 +67,18 @@ export type Mode = 'admin' | 'enseignant' | 'etudiant';
             </p>
           }
           @for (o of observationsDeProgression(p.id); track o.id) {
-            <p class="annotation">{{ o.contenu }}<small>{{ o.auteur.prenom }} {{ o.auteur.nom }}, le {{ o.dateCreation | date: 'dd/MM/yyyy' }}</small></p>
+            <p class="annotation">{{ o.contenu }}
+              <small>{{ o.progressionId === p.id ? 'Sur cette étape' : 'Liée, sur le livrable' + cibleDetail(o) }}
+                — {{ o.auteur.prenom }} {{ o.auteur.nom }}, le {{ o.dateCreation | date: 'dd/MM/yyyy à HH:mm' }}</small>
+            </p>
           }
 
           <div class="actions">
-            @if (mode() === 'enseignant' && actif) {
-              @if (p.statut === 'EN_ATTENTE') {
-                <button class="petit succes" (click)="validerProgression.emit(p.id)">Valider</button>
-                <button class="petit danger" (click)="corrigerProgression.emit(p.id)">Demander une correction</button>
-              }
+            @if (mode() === 'enseignant' && actif && p.statut === 'EN_ATTENTE') {
+              <button class="petit succes" (click)="validerProgression.emit(p.id)">Valider</button>
+              <button class="petit danger" (click)="corrigerProgression.emit(p.id)">Demander une correction</button>
+            }
+            @if (mode() === 'enseignant' && observationsAutorisees) {
               <button class="petit secondaire" (click)="observer.emit({ progressionId: p.id })">Observation</button>
             }
             @if (mode() === 'etudiant' && actif && p.statut !== 'VALIDEE') {
@@ -95,22 +100,29 @@ export type Mode = 'admin' | 'enseignant' | 'etudiant';
             <tr>
               <td>{{ l.titre }}<br /><span class="discret">{{ l.description }}</span>
                 @for (o of observationsDeLivrable(l.id); track o.id) {
-                  <p class="annotation">{{ o.contenu }}</p>
+                  <p class="annotation">{{ o.contenu }}
+                    <small>{{ o.livrableId === l.id ? 'Sur ce livrable' : 'Liée, sur l’étape' + cibleDetail(o) }}
+                      — {{ o.auteur.prenom }} {{ o.auteur.nom }}, le {{ o.dateCreation | date: 'dd/MM/yyyy' }}</small>
+                  </p>
                 }
               </td>
               <td>@if (l.lien) { <a [href]="l.lien" target="_blank" rel="noopener">ouvrir</a> } @else { — }</td>
               <td>{{ l.dateDepot | date: 'dd/MM/yyyy' }}</td>
               <td>
-                @if (l.progressionId) { {{ titreProgression(l.progressionId) }} }
-                @else if (mode() === 'etudiant' && actif && progressionsOuvertes().length) {
-                  <select #choix>
-                    @for (p of progressionsOuvertes(); track p.id) { <option [value]="p.id">{{ p.titre }}</option> }
-                  </select>
-                  <button class="petit secondaire" (click)="associer.emit({ livrableId: l.id, progressionId: +choix.value })">Associer</button>
-                } @else { <span class="discret">général</span> }
+                <div>{{ l.progressionId ? titreProgression(l.progressionId) : 'Livrable général' }}</div>
+                @if (mode() === 'etudiant' && actif && peutReassocier(l)) {
+                  <div class="actions" style="margin-top: 6px;">
+                    <select #choix [attr.aria-label]="'Nouvelle étape pour ' + l.titre">
+                      @for (p of ciblesReassociation(l); track p.id) { <option [value]="p.id">{{ p.titre }}</option> }
+                    </select>
+                    <button class="petit secondaire" (click)="associer.emit({ livrableId: l.id, progressionId: +choix.value })">
+                      {{ l.progressionId ? 'Déplacer' : 'Associer' }}
+                    </button>
+                  </div>
+                }
               </td>
               <td>
-                @if (mode() === 'enseignant' && actif) {
+                @if (mode() === 'enseignant' && observationsAutorisees) {
                   <button class="petit secondaire" (click)="observer.emit({ livrableId: l.id })">Observation</button>
                 }
               </td>
@@ -145,17 +157,56 @@ export class SuiviListes {
   observer = output<{ progressionId?: number; livrableId?: number }>();
   associer = output<{ livrableId: number; progressionId: number }>();
 
-  /** Progressions auxquelles on peut encore rattacher un livrable. */
+  /** Progressions auxquelles on peut encore rattacher un livrable (non validées). */
   progressionsOuvertes = computed(() => this.suivi().progressions.filter((p) => p.statut !== 'VALIDEE'));
 
   livrablesDe(pid: number): Livrable[] {
     return this.suivi().livrables.filter((l) => l.progressionId === pid);
   }
+
+  /**
+   * Même résultat que ObservationServiceImpl.findToutesByProgression() :
+   * observations directes de l'étape + observations de ses livrables associés.
+   */
   observationsDeProgression(pid: number): Observation[] {
-    return this.suivi().observations.filter((o) => o.progressionId === pid);
+    const livrables = new Set(this.livrablesDe(pid).map((l) => l.id));
+    return this.trierSansDoublon(this.suivi().observations.filter(
+      (o) => o.progressionId === pid || (o.livrableId !== null && livrables.has(o.livrableId))));
   }
+
+  /**
+   * Même résultat que ObservationServiceImpl.findToutesByLivrable() :
+   * observations directes du livrable + observations directes de son étape.
+   * (Pas celles des autres livrables de la même étape.)
+   */
   observationsDeLivrable(lid: number): Observation[] {
-    return this.suivi().observations.filter((o) => o.livrableId === lid);
+    const pid = this.suivi().livrables.find((l) => l.id === lid)?.progressionId ?? null;
+    return this.trierSansDoublon(this.suivi().observations.filter(
+      (o) => o.livrableId === lid || (pid !== null && o.progressionId === pid)));
+  }
+
+  /** Tri du plus récent au plus ancien, sans doublon d'identifiant. */
+  private trierSansDoublon(liste: Observation[]): Observation[] {
+    const vues = new Map<number, Observation>();
+    liste.forEach((o) => vues.set(o.id, o));
+    return [...vues.values()].sort((a, b) => b.dateCreation.localeCompare(a.dateCreation));
+  }
+
+  /**
+   * Réassociation (LivrableServiceImpl.associerProgression) :
+   * impossible de quitter une étape validée ; la cible doit être non validée
+   * et différente de l'étape actuelle.
+   */
+  peutReassocier(l: Livrable): boolean {
+    if (l.progressionId !== null) {
+      const actuelle = this.suivi().progressions.find((p) => p.id === l.progressionId);
+      if (actuelle?.statut === 'VALIDEE') return false;
+    }
+    return this.ciblesReassociation(l).length > 0;
+  }
+
+  ciblesReassociation(l: Livrable): Progression[] {
+    return this.progressionsOuvertes().filter((p) => p.id !== l.progressionId);
   }
   libelleCible = { STAGE: 'Remarque générale', PROGRESSION: 'Sur l\'étape', LIVRABLE: 'Sur le livrable' };
 

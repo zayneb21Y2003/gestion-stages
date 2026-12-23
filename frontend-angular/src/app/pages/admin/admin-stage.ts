@@ -1,4 +1,3 @@
-import { StatutPipe } from '../../shared/statut.pipe';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -12,7 +11,7 @@ import { SuiviListes } from '../../shared/suivi-listes';
 /** Administrateur : détail d'un stage, affectation, cycle de vie et soutenance. */
 @Component({
   selector: 'app-admin-stage',
-  imports: [StatutPipe, FormsModule, RouterLink, StageEntete, SuiviListes],
+  imports: [FormsModule, RouterLink, StageEntete, SuiviListes],
   template: `
     <a class="retour" routerLink="/admin">← Tous les stages</a>
     @if (message()) { <div class="alerte ok">{{ message() }}</div> }
@@ -47,10 +46,18 @@ import { SuiviListes } from '../../shared/suivi-listes';
       <section class="carte">
         <h2>Actions</h2>
 
-        @if (s.stage.statut === 'PLANIFIE') {
+        <!-- Affectation : seulement si aucun encadrant n'est proposé
+             (StageServiceImpl.affecterEncadrant refuse sinon) -->
+        @if (s.stage.statut === 'PLANIFIE' && s.stage.encadrant) {
+          <p style="margin: 0 0 12px;">
+            Encadrant proposé : <strong>{{ s.stage.encadrant.prenom }} {{ s.stage.encadrant.nom }}</strong>
+            — <span class="badge PLANIFIE">En attente de sa décision</span>
+          </p>
+        }
+        @if (s.stage.statut === 'PLANIFIE' && !s.stage.encadrant) {
           <div class="actions" style="margin-bottom: 12px;">
             <label style="flex-direction: row; align-items: center; gap: 8px;">
-              {{ s.stage.encadrant ? 'Changer l’encadrant proposé' : 'Proposer un encadrant' }}
+              Proposer un encadrant
               <select name="ens" [(ngModel)]="enseignantId">
                 <option [ngValue]="null">— choisir —</option>
                 @for (e of enseignants(); track e.id) { <option [ngValue]="e.id">{{ e.prenom }} {{ e.nom }} ({{ e.specialite }})</option> }
@@ -63,7 +70,10 @@ import { SuiviListes } from '../../shared/suivi-listes';
         <div class="actions">
           @if (s.stage.statut === 'PLANIFIE') {
             <button class="danger" (click)="action('annuler')">Annuler le stage</button>
-            <button class="danger" (click)="supprimer()">Supprimer</button>
+          }
+          <!-- Suppression : PLANIFIE ou ANNULE ; le serveur vérifie l'absence de suivi et de soutenance -->
+          @if (s.stage.statut === 'PLANIFIE' || s.stage.statut === 'ANNULE') {
+            <button class="danger" (click)="supprimer()">Supprimer le stage</button>
           }
           @if (s.stage.statut === 'EN_COURS') {
             <button class="danger" (click)="action('interrompre')">Interrompre le stage</button>
@@ -85,8 +95,11 @@ import { SuiviListes } from '../../shared/suivi-listes';
             }
           </div>
         }
-        @if (s.stage.statut === 'ANNULE' || s.stage.statut === 'INTERROMPU') {
-          <p class="discret">Aucune action possible : ce stage est {{ (s.stage.statut | statut).toLowerCase() }}.</p>
+        @if (s.stage.statut === 'ANNULE') {
+          <p class="discret">Ce stage est annulé : seule la suppression reste possible, s’il n’a ni suivi ni soutenance.</p>
+        }
+        @if (s.stage.statut === 'INTERROMPU') {
+          <p class="discret">Aucune action possible : ce stage est interrompu.</p>
         }
       </section>
 

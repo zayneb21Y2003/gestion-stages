@@ -176,3 +176,6 @@ textarea { min-height: 84px; resize: vertical; }
 .duo .carte { margin-bottom: 20px; }
 .duo form.formulaire { grid-template-columns: 1fr; }
 @media (max-width: 1000px) { .duo { grid-template-columns: 1fr; } }
+
+/* Message d'échec de déconnexion dans la barre latérale */
+.erreur-deconnexion { background: #fff4f6; color: #a3263b; border-radius: 6px; padding: 6px 8px; font-size: .82rem; margin: 0 0 10px; }
