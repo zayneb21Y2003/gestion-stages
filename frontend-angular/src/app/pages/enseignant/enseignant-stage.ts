@@ -20,45 +20,53 @@ import { SuiviListes } from '../../shared/suivi-listes';
     @if (suivi(); as s) {
       <app-stage-entete [stage]="s.stage" />
 
+      @let observationsAutorisees = s.stage.statut === 'EN_COURS' || s.stage.statut === 'TERMINE';
+
       @if (s.stage.statut === 'EN_COURS') {
         <div class="carte actions">
           <button class="succes" (click)="terminer()">Terminer le stage</button>
           <span class="discret">Possible seulement si toutes les progressions sont validées.</span>
         </div>
-
-        <div class="duo">
-        <!-- Planifier une réunion -->
-        <section class="carte" id="reunion">
-          <h2>{{ reunionEditee ? 'Modifier la réunion' : 'Planifier une réunion' }}</h2>
-          <form class="formulaire" (ngSubmit)="enregistrerReunion()">
-            <label>Date et heure <input type="datetime-local" name="dateHeure" [(ngModel)]="reunion.dateHeure" required /></label>
-            <label>Objet <input name="objet" [(ngModel)]="reunion.objet" required /></label>
-            <label class="pleine">Compte rendu <textarea name="compteRendu" [(ngModel)]="reunion.compteRendu"></textarea></label>
-            <div class="actions">
-              <button type="submit">{{ reunionEditee ? 'Enregistrer' : 'Ajouter' }}</button>
-              @if (reunionEditee) { <button type="button" class="secondaire" (click)="annulerReunion()">Annuler</button> }
-            </div>
-          </form>
-        </section>
-
-        <!-- Observation (générale ou ciblée) -->
-        <section class="carte" id="observation">
-          <h2>Ajouter une observation
-            @if (cible.progressionId) { <span class="badge">sur une progression</span> }
-            @if (cible.livrableId) { <span class="badge">sur un livrable</span> }
-          </h2>
-          <form class="formulaire" (ngSubmit)="ajouterObservation()">
-            <label class="pleine">Contenu <textarea name="contenu" [(ngModel)]="contenu" required></textarea></label>
-            <div class="actions">
-              <button type="submit">Enregistrer</button>
-              @if (cible.progressionId || cible.livrableId) {
-                <button type="button" class="secondaire" (click)="cible = {}">Observation générale</button>
-              }
-            </div>
-          </form>
-        </section>
-        </div>
       }
+
+      <div class="duo">
+        <!-- Réunions : seulement pour un stage EN_COURS -->
+        @if (s.stage.statut === 'EN_COURS') {
+          <section class="carte" id="reunion">
+            <h2>{{ reunionEditee ? 'Modifier la réunion' : 'Planifier une réunion' }}</h2>
+            <form class="formulaire" (ngSubmit)="enregistrerReunion()">
+              <label>Date et heure <input type="datetime-local" name="dateHeure" [(ngModel)]="reunion.dateHeure" required /></label>
+              <label>Objet <input name="objet" [(ngModel)]="reunion.objet" required /></label>
+              <label class="pleine">Compte rendu <textarea name="compteRendu" [(ngModel)]="reunion.compteRendu"></textarea></label>
+              <div class="actions">
+                <button type="submit">{{ reunionEditee ? 'Enregistrer' : 'Ajouter' }}</button>
+                @if (reunionEditee) { <button type="button" class="secondaire" (click)="annulerReunion()">Annuler</button> }
+              </div>
+            </form>
+          </section>
+        }
+
+        <!-- Observations : stage EN_COURS ou TERMINE (ReglesSuiviStage.verifierObservationAutorisee) -->
+        @if (observationsAutorisees) {
+          <section class="carte" id="observation">
+            <h2>Ajouter une observation</h2>
+            <p class="discret" style="margin-top: -6px;">
+              @if (cible.progressionId) { Sur l’étape « {{ titreProgression(s, cible.progressionId) }} » }
+              @else if (cible.livrableId) { Sur le livrable « {{ titreLivrable(s, cible.livrableId) }} » }
+              @else { Remarque générale sur le stage }
+            </p>
+            <form class="formulaire" (ngSubmit)="ajouterObservation()">
+              <label class="pleine">Contenu <textarea name="contenu" [(ngModel)]="contenu" required></textarea></label>
+              <div class="actions">
+                <button type="submit">Enregistrer l’observation</button>
+                @if (cible.progressionId || cible.livrableId) {
+                  <button type="button" class="secondaire" (click)="cible = {}">Remarque générale</button>
+                }
+              </div>
+            </form>
+          </section>
+        }
+      </div>
 
       @if (!s.suiviAccessible) {
         <div class="carte"><p class="liste-vide">Acceptez l'encadrement pour accéder au suivi.</p></div>
@@ -142,6 +150,14 @@ export class EnseignantStage {
 
   corriger(pid: number) {
     this.executer(this.api.enseignant.corrigerProgression(+this.id(), pid), 'Correction demandée.');
+  }
+
+  titreProgression(s: SuiviStage, id: number): string {
+    return s.progressions.find((p) => p.id === id)?.titre ?? '';
+  }
+
+  titreLivrable(s: SuiviStage, id: number): string {
+    return s.livrables.find((l) => l.id === id)?.titre ?? '';
   }
 
   choisirCible(c: { progressionId?: number; livrableId?: number }) {

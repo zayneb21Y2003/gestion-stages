@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
 import { Logo } from './shared/logo';
@@ -28,7 +28,12 @@ import { Logo } from './shared/logo';
           <div class="moi">
             <b>{{ u.prenom }} {{ u.nom }}</b>
             <small>{{ libelleRole[u.role] }}</small>
-            <button (click)="deconnecter()">Se déconnecter</button>
+            @if (erreurDeconnexion()) {
+              <p class="erreur-deconnexion" role="alert">{{ erreurDeconnexion() }}</p>
+            }
+            <button (click)="deconnecter()" [disabled]="deconnexionEnCours()">
+              {{ deconnexionEnCours() ? 'Déconnexion…' : (erreurDeconnexion() ? 'Réessayer la déconnexion' : 'Se déconnecter') }}
+            </button>
           </div>
         </aside>
         <main><router-outlet /></main>
@@ -44,7 +49,22 @@ export class App {
 
   libelleRole = { ADMIN: 'Administration pédagogique', ENSEIGNANT: 'Enseignant encadrant', ETUDIANT: 'Étudiant stagiaire' };
 
+  deconnexionEnCours = signal(false);
+  erreurDeconnexion = signal('');
+
+  /** La page de connexion n'est affichée qu'après confirmation du serveur. */
   deconnecter() {
-    this.auth.deconnexion().subscribe(() => this.router.navigate(['/connexion']));
+    this.deconnexionEnCours.set(true);
+    this.erreurDeconnexion.set('');
+    this.auth.deconnexion().subscribe({
+      next: () => {
+        this.deconnexionEnCours.set(false);
+        this.router.navigate(['/connexion']);
+      },
+      error: (e) => {
+        this.deconnexionEnCours.set(false);
+        this.erreurDeconnexion.set(this.auth.messageEchecDeconnexion(e));
+      },
+    });
   }
 }
