@@ -1,0 +1,82 @@
+services:
+
+  mysql:
+    image: mysql:8.4
+    container_name: gestion-stages-mysql
+    restart: unless-stopped
+
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+
+    volumes:
+        - mysql-data:/var/lib/mysql
+        - ./database/gestion_stages.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+
+    networks:
+      - gestion-network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null 2>&1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: gestion-stages-backend:1.0
+    container_name: gestion-stages-backend
+    restart: unless-stopped
+
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE}
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+
+    ports:
+      - "127.0.0.1:8081:8081"
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+    networks:
+      - gestion-network
+
+  frontend:
+    build:
+      context: ./frontend-angular
+      dockerfile: Dockerfile
+
+    image: gestion-stages-frontend:1.0
+    container_name: gestion-stages-frontend
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:4200:80"
+
+    depends_on:
+      - backend
+
+    networks:
+      - gestion-network
+
+volumes:
+  mysql-data:
+
+networks:
+  gestion-network:
+    driver: bridge

@@ -1,0 +1,21 @@
+# Fichiers générés par Maven
+target/
+
+# Frontend Angular (possède son propre Dockerfile)
+frontend-angular/
+
+# Git
+.git/
+.gitignore
+
+# Fichiers IDE
+.idea/
+.vscode/
+.settings/
+.project
+.classpath
+
+# Fichiers sensibles et journaux
+.env
+.env.*
+*.log
