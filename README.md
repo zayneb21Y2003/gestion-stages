@@ -30,15 +30,13 @@ universitaires permettant de gérer :
 
 
 
-\- Zayneb Rekik : Backend, couche métier et Dockerisation.
+\- E1: Backend, couche métier et Dockerisation.
 
-\- Ahlem Sfaxi : Interface SSR avec Thymeleaf et MVC.
+\-E2 : Interface SSR avec Thymeleaf et MVC.
 
-\- Nour : Interface CSR avec Angular, REST et DTO.
+\- E3 : Interface CSR avec Angular, REST et DTO.
 
 
-
-Formation : 3 ARSI — IIT Sfax.
 
 
 
